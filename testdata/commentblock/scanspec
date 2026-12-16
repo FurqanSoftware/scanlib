@@ -1,0 +1,18 @@
+var T int
+scan T
+check T >= 1, T <= 100
+eol
+for i := 0 ... T
+    var N int
+    scan N
+    check N >= 1, N <= 1000000
+    eol
+    # Edges are not part of the input.
+    # var U [N-1]int
+    # for j := 0 ... N-1
+    #     scan U[j]
+    #     eol
+    # end
+
+end
+eof

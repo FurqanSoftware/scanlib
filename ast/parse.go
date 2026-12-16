@@ -15,7 +15,7 @@ var parser = participle.MustBuild[Source](participle.Lexer(lexer.MustSimple([]le
 	{Name: "Type", Pattern: `\b(bool|float32|float64|int|int64|string)\b`},
 	{Name: "Ident", Pattern: `[a-zA-Z_][a-zA-Z0-9_]*`},
 	{Name: "Punct", Pattern: `[-[!@#$%^&*()+_={}\|:;"'<,>.?/]|]`},
-	{Name: "EOL", Pattern: `[\n\r]+`},
+	{Name: "EOL", Pattern: `[\n\r]([ \t]*(#[^\n\r]*)?[\n\r])*`},
 })),
 	participle.Elide("comment"),
 	participle.Unquote("String"),
