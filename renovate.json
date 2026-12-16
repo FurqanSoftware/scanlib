@@ -1,0 +1,68 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "schedule:weekly"
+  ],
+  "postUpdateOptions": [
+    "gomodTidy"
+  ],
+  "packageRules": [
+    {
+      "description": "Keep the go directive in go.mod as the minimum version consumers need",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchDepTypes": [
+        "golang"
+      ],
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "groupName": "Go modules"
+    },
+    {
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchDatasources": [
+        "github-tags"
+      ],
+      "groupName": "GitHub Actions"
+    },
+    {
+      "description": "Go version used in CI, on both GitLab and GitHub",
+      "matchDatasources": [
+        "golang-version",
+        "docker"
+      ],
+      "matchDepNames": [
+        "go",
+        "registry.furqansoftware.net/cardboard/golang"
+      ],
+      "groupName": "Go toolchain"
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "staticcheck installed with go install in GitHub workflows",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/.+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "honnef\\.co/go/tools/cmd/staticcheck@(?<currentValue>\\S+)"
+      ],
+      "depNameTemplate": "dominikh/go-tools",
+      "datasourceTemplate": "github-tags",
+      "versioningTemplate": "loose"
+    }
+  ]
+}
