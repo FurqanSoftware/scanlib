@@ -19,6 +19,9 @@ type evaluator struct {
 	Input  *Input
 	Values Values
 	ctx    context.Context
+
+	// moduleFns caches the functions resolved for module call expressions.
+	moduleFns map[*ast.ModuleCallExpr]func(args ...interface{}) (interface{}, error)
 }
 
 // Evaluate executes a Scanspec AST against the provided input, returning the
@@ -846,18 +849,21 @@ func (e *evaluator) unary(n *ast.Unary) (interface{}, error) {
 func (e *evaluator) primary(n *ast.Primary) (interface{}, error) {
 	switch {
 	case n.ModuleCallExpr != nil:
-		key := n.ModuleCallExpr.Module + "." + n.ModuleCallExpr.Ident
-		fn, ok := Functions[key]
+		fn, ok := e.moduleFns[n.ModuleCallExpr]
 		if !ok {
-			return nil, ErrUndefinedFunction{Pos: n.Pos, Name: key}
-		}
-		args := []interface{}{}
-		for _, a := range n.ModuleCallExpr.Args {
-			v, err := e.expr(&a)
-			if err != nil {
-				return nil, err
+			key := n.ModuleCallExpr.Module + "." + n.ModuleCallExpr.Ident
+			fn, ok = Functions[key]
+			if !ok {
+				return nil, ErrUndefinedFunction{Pos: n.Pos, Name: key}
 			}
-			args = append(args, v)
+			if e.moduleFns == nil {
+				e.moduleFns = map[*ast.ModuleCallExpr]func(args ...interface{}) (interface{}, error){}
+			}
+			e.moduleFns[n.ModuleCallExpr] = fn
+		}
+		args, err := e.args(n.ModuleCallExpr.Args)
+		if err != nil {
+			return nil, err
 		}
 		return fn(args...)
 
@@ -866,13 +872,9 @@ func (e *evaluator) primary(n *ast.Primary) (interface{}, error) {
 		if !ok {
 			return nil, ErrUndefinedFunction{Pos: n.Pos, Name: n.CallExpr.Ident}
 		}
-		args := []interface{}{}
-		for _, a := range n.CallExpr.Args {
-			v, err := e.expr(&a)
-			if err != nil {
-				return nil, err
-			}
-			args = append(args, v)
+		args, err := e.args(n.CallExpr.Args)
+		if err != nil {
+			return nil, err
 		}
 		return fn(args...)
 
@@ -905,6 +907,19 @@ func (e *evaluator) primary(n *ast.Primary) (interface{}, error) {
 	}
 
 	panic("unreachable")
+}
+
+// args evaluates the argument expressions of a function call.
+func (e *evaluator) args(exprs []ast.Expr) ([]interface{}, error) {
+	args := make([]interface{}, len(exprs))
+	for k := range exprs {
+		v, err := e.expr(&exprs[k])
+		if err != nil {
+			return nil, err
+		}
+		args[k] = v
+	}
+	return args, nil
 }
 
 func (e *evaluator) basicLit(n *ast.BasicLit) (interface{}, error) {
