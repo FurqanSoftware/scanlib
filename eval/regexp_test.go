@@ -75,3 +75,22 @@ func TestRegexp_InvalidPattern(t *testing.T) {
 		t.Error("expected error for invalid regex pattern")
 	}
 }
+
+func TestRegexp_SamePatternMatchAndFullmatch(t *testing.T) {
+	for i := 0; i < 2; i++ {
+		got, err := regexpMatch("abc123", `\d+`)
+		if err != nil {
+			t.Fatalf("regexp.match: unexpected error: %v", err)
+		}
+		if got != true {
+			t.Errorf("regexp.match(%q, %q) = %v, want true", "abc123", `\d+`, got)
+		}
+		got, err = regexpFullmatch("abc123", `\d+`)
+		if err != nil {
+			t.Fatalf("regexp.fullmatch: unexpected error: %v", err)
+		}
+		if got != false {
+			t.Errorf("regexp.fullmatch(%q, %q) = %v, want false", "abc123", `\d+`, got)
+		}
+	}
+}

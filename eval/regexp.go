@@ -1,11 +1,58 @@
 package eval
 
-import "regexp"
+import (
+	"regexp"
+	"sync"
+)
 
 func init() {
 	Functions["regexp.match"] = regexpMatch
 	Functions["regexp.fullmatch"] = regexpFullmatch
 	Functions["regexp.count"] = regexpCount
+}
+
+// regexpCacheSize is the number of compiled patterns regexpCompile keeps
+// before it discards them all.
+const regexpCacheSize = 256
+
+type regexpCacheKey struct {
+	pattern string
+	full    bool
+}
+
+var (
+	regexpCacheMu sync.Mutex
+	regexpCache   = map[regexpCacheKey]*regexp.Regexp{}
+)
+
+// regexpCompile returns the compiled form of pattern, anchored at both ends if
+// full is true, reusing previously compiled patterns.
+func regexpCompile(pattern string, full bool) (*regexp.Regexp, error) {
+	key := regexpCacheKey{pattern: pattern, full: full}
+
+	regexpCacheMu.Lock()
+	re, ok := regexpCache[key]
+	regexpCacheMu.Unlock()
+	if ok {
+		return re, nil
+	}
+
+	expr := pattern
+	if full {
+		expr = "^(?:" + pattern + ")$"
+	}
+	re, err := regexp.Compile(expr)
+	if err != nil {
+		return nil, err
+	}
+
+	regexpCacheMu.Lock()
+	if len(regexpCache) >= regexpCacheSize {
+		clear(regexpCache)
+	}
+	regexpCache[key] = re
+	regexpCacheMu.Unlock()
+	return re, nil
 }
 
 // regexpMatch returns true if s matches the regular expression pattern.
@@ -21,7 +68,7 @@ func regexpMatch(args ...interface{}) (interface{}, error) {
 	if !ok {
 		return nil, ErrInvalidArgument{}
 	}
-	re, err := regexp.Compile(pattern)
+	re, err := regexpCompile(pattern, false)
 	if err != nil {
 		return nil, err
 	}
@@ -41,7 +88,7 @@ func regexpFullmatch(args ...interface{}) (interface{}, error) {
 	if !ok {
 		return nil, ErrInvalidArgument{}
 	}
-	re, err := regexp.Compile("^(?:" + pattern + ")$")
+	re, err := regexpCompile(pattern, true)
 	if err != nil {
 		return nil, err
 	}
@@ -61,7 +108,7 @@ func regexpCount(args ...interface{}) (interface{}, error) {
 	if !ok {
 		return nil, ErrInvalidArgument{}
 	}
-	re, err := regexp.Compile(pattern)
+	re, err := regexpCompile(pattern, false)
 	if err != nil {
 		return nil, err
 	}
