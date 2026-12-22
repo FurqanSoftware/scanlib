@@ -317,21 +317,23 @@ func (e *evaluator) scanlnStmt(n *ast.ScanlnStmt) error {
 }
 
 func (e *evaluator) checkStmt(n *ast.CheckStmt) error {
-	for _, x := range n.ExprList {
-		v, err := e.expr(&x)
+	for k := range n.ExprList {
+		x := &n.ExprList[k]
+		v, err := e.expr(x)
 		if err != nil {
 			return err
 		}
 		vb, _ := v.(bool)
 		if !vb {
-			return ErrCheckError{Pos: n.Pos, Cursor: e.Input.cur, Expr: &x, Values: e.Values}
+			return ErrCheckError{Pos: n.Pos, Cursor: e.Input.cur, Expr: x, Values: e.Values}
 		}
 	}
 	return nil
 }
 
 func (e *evaluator) ifStmt(n *ast.IfStmt) error {
-	for _, n := range n.Branches {
+	for k := range n.Branches {
+		n := &n.Branches[k]
 		cond := false
 		if n.Condition == nil {
 			cond = true
