@@ -5,6 +5,7 @@ go 1.26.1
 require (
 	github.com/alecthomas/participle/v2 v2.1.0
 	github.com/google/go-cmp v0.5.9
+	github.com/maypok86/otter/v2 v2.4.0
 	github.com/spf13/cobra v1.10.2
 )
 

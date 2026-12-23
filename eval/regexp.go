@@ -2,7 +2,8 @@ package eval
 
 import (
 	"regexp"
-	"sync"
+
+	"github.com/maypok86/otter/v2"
 )
 
 func init() {
@@ -11,29 +12,21 @@ func init() {
 	Functions["regexp.count"] = regexpCount
 }
 
-// regexpCacheSize is the number of compiled patterns regexpCompile keeps
-// before it discards them all.
-const regexpCacheSize = 256
-
 type regexpCacheKey struct {
 	pattern string
 	full    bool
 }
 
-var (
-	regexpCacheMu sync.Mutex
-	regexpCache   = map[regexpCacheKey]*regexp.Regexp{}
-)
+// regexpCache holds up to 256 compiled patterns.
+var regexpCache = otter.Must(&otter.Options[regexpCacheKey, *regexp.Regexp]{
+	MaximumSize: 256,
+})
 
 // regexpCompile returns the compiled form of pattern, anchored at both ends if
 // full is true, reusing previously compiled patterns.
 func regexpCompile(pattern string, full bool) (*regexp.Regexp, error) {
 	key := regexpCacheKey{pattern: pattern, full: full}
-
-	regexpCacheMu.Lock()
-	re, ok := regexpCache[key]
-	regexpCacheMu.Unlock()
-	if ok {
+	if re, ok := regexpCache.GetIfPresent(key); ok {
 		return re, nil
 	}
 
@@ -45,13 +38,7 @@ func regexpCompile(pattern string, full bool) (*regexp.Regexp, error) {
 	if err != nil {
 		return nil, err
 	}
-
-	regexpCacheMu.Lock()
-	if len(regexpCache) >= regexpCacheSize {
-		clear(regexpCache)
-	}
-	regexpCache[key] = re
-	regexpCacheMu.Unlock()
+	regexpCache.Set(key, re)
 	return re, nil
 }
 
