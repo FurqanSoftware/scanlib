@@ -16,7 +16,7 @@ type Writer struct {
 	indent string
 	d      int
 
-	r, c int
+	c int
 }
 
 // NewWriter returns a new Writer that uses the given string for each
@@ -66,6 +66,5 @@ func (w *Writer) Println(a ...interface{}) {
 		w.printIndent()
 	}
 	fmt.Fprintln(w.buf, a...)
-	w.r++
 	w.c = 0
 }
