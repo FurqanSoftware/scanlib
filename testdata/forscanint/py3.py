@@ -1,11 +1,14 @@
-_ = None
+import sys
+
+tokens = iter(sys.stdin.read().split())
+
+a = 0
+b = 0
 n = 0
 while True:
 	try:
-		if _ == None: _ = input().split()
-		a = int(_.pop(0))
-		b = int(_.pop(0))
-		n = n+1
-		_ = None
-	except EOFError as _:
+		a = int(next(tokens))
+		b = int(next(tokens))
+	except StopIteration:
 		break
+	n = n + 1

@@ -1,7 +1,7 @@
 N = int(input())
-for i in range(0, N):
+for i in range(N):
 	G = input()
 Q = int(input())
-for i in range(0, Q):
+for i in range(Q):
 	Ql = input()
 	Qr = input()

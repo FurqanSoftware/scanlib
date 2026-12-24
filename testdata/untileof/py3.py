@@ -1,12 +1,15 @@
-_ = None
+import sys
+
+tokens = iter(sys.stdin.read().split())
+
+cmd = ""
 while True:
 	try:
-		if _ == None: _ = input().split()
-		cmd = string(_.pop(0))
-		if cmd=="PUSH"||cmd=="REPEAT":
-			param = int(_.pop(0))
-		if cmd=="REPEAT":
-			pass
-		_ = None
-	except EOFError as _:
+		cmd = next(tokens)
+	except StopIteration:
 		break
+	param = 0
+	if cmd == "PUSH" or cmd == "REPEAT":
+		param = int(next(tokens))
+	if cmd == "REPEAT":
+		pass

@@ -1,5 +1,6 @@
+S = ""
 while True:
 	try:
 		S = input()
-	except EOFError as _:
+	except EOFError:
 		break

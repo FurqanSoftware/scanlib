@@ -1,8 +1,9 @@
-_ = None
-N = int(input())
+import sys
+
+tokens = iter(sys.stdin.read().split())
+
+N = int(next(tokens))
 s = 0
-for i in range(0, N):
-	if _ == None: _ = input().split()
-	A = int(_.pop(0))
-	s = s+A
-_ = None
+for i in range(N):
+	A = int(next(tokens))
+	s = s + A

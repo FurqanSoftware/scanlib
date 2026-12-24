@@ -1,14 +1,19 @@
-_ = None
-N, Q = map(int, input().split())
-for i in range(0, N-1):
-	U, V = map(int, input().split())
-for i in range(0, Q):
-	if _ == None: _ = input().split()
-	op = string(_.pop(0))
-	if op=="Add":
-		A = int(_.pop(0))
-		B = int(_.pop(0))
-	elif op=="Remove":
-		A = int(_.pop(0))
-		B = int(_.pop(0))
-	_ = None
+import sys
+
+tokens = iter(sys.stdin.read().split())
+
+N = int(next(tokens))
+Q = int(next(tokens))
+for i in range(N - 1):
+	U = int(next(tokens))
+	V = int(next(tokens))
+for i in range(Q):
+	op = next(tokens)
+	A = 0
+	B = 0
+	if op == "Add":
+		A = int(next(tokens))
+		B = int(next(tokens))
+	elif op == "Remove":
+		A = int(next(tokens))
+		B = int(next(tokens))

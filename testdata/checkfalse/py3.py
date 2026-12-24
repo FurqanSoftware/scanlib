@@ -1,10 +1,11 @@
-_ = None
-if _ == None: _ = input().split()
-q = int(_.pop(0))
-if q==1:
+import sys
+
+tokens = iter(sys.stdin.read().split())
+
+q = int(next(tokens))
+if q == 1:
 	pass
-elif q==2:
+elif q == 2:
 	pass
 else:
 	pass
-_ = None

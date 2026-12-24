@@ -1,4 +1,8 @@
-n = int(_.pop(0))
-i = int(_.pop(0))
+import sys
+
+tokens = iter(sys.stdin.read().split())
+
+n = int(next(tokens))
+i = int(next(tokens))
 A = [0] * n
-A[i] = int(_.pop(0))
+A[i] = int(next(tokens))

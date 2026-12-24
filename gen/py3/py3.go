@@ -5,315 +5,217 @@ package py3
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"strings"
 
 	"git.furqansoftware.net/toph/scanlib/ast"
+	"git.furqansoftware.net/toph/scanlib/eval"
 	"git.furqansoftware.net/toph/scanlib/gen"
 	"git.furqansoftware.net/toph/scanlib/gen/code"
+	"git.furqansoftware.net/toph/scanlib/gen/ir"
 )
 
-// Generator walks a Scanspec AST and emits Python 3 source code.
-type Generator struct {
-	ctx      *Context
-	analyzer *analyzer
+// convs maps each kind to the Python function that converts a token to it. A
+// string needs no conversion, and a bool is read by comparing the token to
+// "true".
+var convs = map[eval.Kind]string{
+	eval.Bool:    "bool",
+	eval.Int:     "int",
+	eval.Int64:   "int",
+	eval.Float32: "float",
+	eval.Float64: "float",
+	eval.String:  "",
 }
 
-// Generate generates Python 3 source code from a Scanspec AST.
+// zeros maps each kind to the Python literal of its zero value.
+var zeros = map[eval.Kind]string{
+	eval.Bool:    "False",
+	eval.Int:     "0",
+	eval.Int64:   "0",
+	eval.Float32: "0.0",
+	eval.Float64: "0.0",
+	eval.String:  `""`,
+}
+
+// reserved holds the keywords of Python 3, and the builtin and other names
+// that the generated code uses itself.
+var reserved = code.Reserved(
+	"False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue", "def", "del",
+	"elif", "else", "except", "finally", "for", "from", "global", "if", "import", "in", "is", "lambda",
+	"nonlocal", "not", "or", "pass", "raise", "return", "try", "while", "with", "yield",
+	"int", "float", "str", "input", "map", "list", "range", "len", "min", "max", "abs", "iter", "next", "sys",
+	"tokens", "_",
+)
+
+// errNotLines is returned while generating line by line for a spec whose
+// reads don't fall into whole lines.
+var errNotLines = errors.New("input is not read in whole lines")
+
+type generator struct {
+	cw      *code.Writer
+	dialect *code.Dialect
+
+	// tokens reports that the program reads the whole input as a stream of
+	// tokens. Otherwise it reads the input a line at a time.
+	tokens bool
+
+	// lengths holds the lengths of the arrays declared so far, as written,
+	// by variable name.
+	lengths map[string][]string
+}
+
+// Generate generates Python 3 source code that reads the input a Scanspec
+// describes.
+//
+// The code reads a line at a time where the spec's reads fall into whole
+// lines, and otherwise reads the input as a stream of tokens.
+//
+// It returns an error wrapping [gen.ErrUnsupported] if the Scanspec calls a
+// function other than len, toInt64, math.min, math.max and math.abs, or
+// reads whole lines while its other reads don't fall into lines. It returns the error of the Scanspec if it doesn't type-check.
 func Generate(n *ast.Source) ([]byte, error) {
-	err := gen.CheckArrays(n)
+	p, err := ir.Lower(n)
 	if err != nil {
 		return nil, err
 	}
 
-	ctx := Context{
-		types: map[string]string{},
-		cw:    code.NewWriter("\t"),
+	code, err := write(p, false)
+	if errors.Is(err, errNotLines) {
+		code, err = write(p, true)
+	}
+	return code, err
+}
+
+// write returns the code for p, reading the input as a stream of tokens if
+// tokens is set, and a line at a time otherwise.
+func write(p *ir.Program, tokens bool) ([]byte, error) {
+	g := generator{
+		cw:      code.NewWriter("\t"),
+		tokens:  tokens,
+		lengths: map[string][]string{},
+	}
+	g.dialect = &code.Dialect{
+		And:     "and",
+		Or:      "or",
+		True:    "True",
+		False:   "False",
+		IntDiv:  "//",
+		PowerOp: "**",
+		Name:    reserved,
+		Funcs: map[string]func([]string, *ir.Call) (string, error){
+			"len":      call("len"),
+			"toInt64":  call("int"),
+			"math.min": call("min"),
+			"math.max": call("max"),
+			"math.abs": call("abs"),
+		},
 	}
 
-	g := Generator{
-		ctx:      &ctx,
-		analyzer: analyze(n),
+	err := g.stmts(p.Body, true)
+	if err != nil {
+		return nil, err
 	}
-
-	ast.Walk(&g, n)
 
 	r := bytes.Buffer{}
-	if ctx.linevar {
-		r.WriteString("_ = None\n")
+	if tokens {
+		r.WriteString("import sys\n\ntokens = iter(sys.stdin.read().split())\n\n")
 	}
-	r.Write(ctx.cw.Bytes())
-
+	r.Write(g.cw.Bytes())
 	return r.Bytes(), nil
 }
 
-func (g *Generator) Visit(n ast.Node) (w ast.Visitor) {
-	if n == nil {
-		return nil
+// call returns the writer of calls to the Python function name.
+func call(name string) func([]string, *ir.Call) (string, error) {
+	return func(args []string, _ *ir.Call) (string, error) {
+		return name + "(" + strings.Join(args, ", ") + ")", nil
 	}
-
-	switch n := n.(type) {
-	case *ast.Source, *ast.Block, *ast.Statement:
-		return g
-
-	case *ast.CheckStmt, *ast.EOFStmt:
-		return nil
-
-	case *ast.VarDecl:
-		g.varDecl(n)
-		return nil
-
-	case *ast.ScanStmt:
-		g.scanStmt(n)
-		return nil
-
-	case *ast.ScanlnStmt:
-		g.scanlnStmt(n)
-		return nil
-
-	case *ast.IfStmt:
-		g.ifStmt(n)
-		return nil
-
-	case *ast.ForStmt:
-		g.forStmt(n)
-		return nil
-
-	case *ast.EOLStmt:
-		g.eolStmt(n)
-		return nil
-
-	case *ast.AssignStmt:
-		g.assignStmt(n)
-		return nil
-	}
-
-	panic(fmt.Errorf("unreachable, with %T", n))
 }
 
-func (g *Generator) varDecl(n *ast.VarDecl) error {
-	switch {
-	case n.VarSpec.Type.TypeName != nil:
-		t := ASTType[*n.VarSpec.Type.TypeName]
-		for _, x := range n.VarSpec.IdentList {
-			g.ctx.types[x] = t
-		}
-		oz, ok := g.analyzer.ozs[n]
-		if ok {
-			return oz.Generate(g.ctx)
-		}
-		for _, x := range n.VarSpec.IdentList {
-			if g.analyzer.scanned[x] {
-				continue
+// stmts writes body. top reports that body is the program itself, where the
+// end of the input can stand for the end of the last line.
+func (g *generator) stmts(body []ir.Stmt, top bool) error {
+	for i := 0; i < len(body); i++ {
+		var err error
+		switch s := body[i].(type) {
+		case *ir.Decl:
+			if n, lerr := g.line(body[i:], top); n > 0 || lerr != nil {
+				i, err = i+n-1, lerr
+				break
 			}
-			g.ctx.cw.Printf("%s = %s", x, ASTZero[t])
-			g.ctx.cw.Println()
-		}
+			err = g.decl(s, ir.ScannedFirst(body, i))
 
-	case n.VarSpec.Type.TypeLit != nil:
-		t := ASTType[*n.VarSpec.Type.TypeLit.ArrayType.ElementType.TypeName]
+		case *ir.Scan:
+			if g.tokens {
+				err = g.next(s.Targets)
+				break
+			}
+			var n int
+			n, err = g.line(body[i:], top)
+			if n == 0 && err == nil {
+				err = errNotLines
+			}
+			i += n - 1
 
-		for _, x := range n.VarSpec.IdentList {
-			g.ctx.types[x] = "array"
-			g.ctx.types[x+"[]"] = t
-
-			oz, ok := g.analyzer.ozs[n]
-			if ok {
-				return oz.Generate(g.ctx)
-			} else {
-				g.ctx.cw.Printf("%s = [%s] * ", x, ASTZero[t])
-				err := genExpr(g.ctx, &n.VarSpec.Type.TypeLit.ArrayType.ArrayLength)
+		case *ir.Scanln:
+			if g.tokens {
+				err = fmt.Errorf("%w: scanln among reads that don't fall into lines", gen.ErrUnsupported)
+				break
+			}
+			for _, t := range s.Targets {
+				var ref string
+				ref, err = g.target(t)
 				if err != nil {
-					return err
+					break
 				}
-				g.ctx.cw.Println()
+				g.cw.Println(ref + " = input()")
 			}
-		}
-	}
-	return nil
-}
 
-func (g *Generator) assignStmt(n *ast.AssignStmt) error {
-	g.ctx.cw.Printf("%s", n.Ref.Ident)
-	for _, i := range n.Ref.Indices {
-		g.ctx.cw.Print("[")
-		err := genExpr(g.ctx, &i)
-		if err != nil {
-			return err
-		}
-		g.ctx.cw.Print("]")
-	}
-	g.ctx.cw.Print(" = ")
-	err := genExpr(g.ctx, &n.Value)
-	if err != nil {
-		return err
-	}
-	g.ctx.cw.Println()
-	return nil
-}
-
-func (g *Generator) scanStmt(n *ast.ScanStmt) error {
-	oz, ok := g.analyzer.ozs[n]
-	if ok {
-		return oz.Generate(g.ctx)
-	}
-
-	g.ctx.linevar = true
-	g.ctx.cw.Println("if _ == None: _ = input().split()")
-	for _, f := range n.RefList {
-		g.ctx.cw.Printf("%s", f.Ident)
-		for _, i := range f.Indices {
-			g.ctx.cw.Print("[")
-			err := genExpr(g.ctx, &i)
-			if err != nil {
-				return err
+		case *ir.EOL:
+			if !g.tokens {
+				g.cw.Println("input()")
 			}
-			g.ctx.cw.Print("]")
-		}
-		g.ctx.cw.Printf(" = %s(_.pop(0))", g.ctx.types[f.Ident+strings.Repeat("[]", len(f.Indices))])
-		g.ctx.cw.Println()
-	}
-	return nil
-}
 
-func (g *Generator) scanlnStmt(n *ast.ScanlnStmt) error {
-	oz, ok := g.analyzer.ozs[n]
-	if ok {
-		return oz.Generate(g.ctx)
-	}
+		case *ir.Assign:
+			err = g.assign(s)
 
-	for _, f := range n.RefList {
-		g.ctx.cw.Printf("%s", f.Ident)
-		for _, i := range f.Indices {
-			g.ctx.cw.Print("[")
-			err := genExpr(g.ctx, &i)
-			if err != nil {
-				return err
+		case *ir.If:
+			err = g.ifStmt(s)
+
+		case *ir.ForRange:
+			if !g.tokens {
+				var n int
+				n, err = g.line(body[i:], top)
+				if n > 0 || err != nil {
+					i += n - 1
+					break
+				}
 			}
-			g.ctx.cw.Print("]")
-		}
-		if g.ctx.types[f.Ident+strings.Repeat("[]", len(f.Indices))] == "string" {
-			g.ctx.cw.Print(" = input()")
-		} else {
-			g.ctx.cw.Printf(" = %s(input())", g.ctx.types[f.Ident+strings.Repeat("[]", len(f.Indices))])
-		}
-		g.ctx.cw.Println()
-	}
-	return nil
-}
+			err = g.forRange(s)
 
-func (g *Generator) ifStmt(n *ast.IfStmt) error {
-	for i, n := range n.Branches {
-		if n.Condition != nil {
-			if i == 0 {
-				g.ctx.cw.Print("if ")
-			} else {
-				g.ctx.cw.Print("elif ")
+		case *ir.ForScan:
+			if !g.tokens {
+				err = errNotLines
+				break
 			}
-			err := genExpr(g.ctx, n.Condition)
-			if err != nil {
-				return err
+			err = g.until("StopIteration", func() error { return g.next(s.Targets) }, s.Body)
+
+		case *ir.ForScanln:
+			if g.tokens {
+				err = fmt.Errorf("%w: scanln among reads that don't fall into lines", gen.ErrUnsupported)
+				break
 			}
-			g.ctx.cw.Print(":")
-		} else {
-			g.ctx.cw.Print("else:")
+			err = g.until("EOFError", func() error {
+				for _, t := range s.Targets {
+					ref, err := g.target(t)
+					if err != nil {
+						return err
+					}
+					g.cw.Println(ref + " = input()")
+				}
+				return nil
+			}, s.Body)
 		}
-		g.ctx.cw.Println()
-		g.ctx.cw.Indent(1)
-		l := g.ctx.cw.Len()
-		ast.Walk(g, &n.Block)
-		if g.ctx.cw.Len() == l {
-			g.ctx.cw.Println("pass")
-		}
-		g.ctx.cw.Indent(-1)
-	}
-	return nil
-}
-
-func (g *Generator) forStmt(n *ast.ForStmt) error {
-	switch {
-	case n.Range != nil:
-		return g.forRangeStmt(n)
-	case n.Scan != nil:
-		return g.forScanStmt(n)
-	case n.Scanln != nil:
-		return g.forScanlnStmt(n)
-	}
-	panic("unreachable")
-}
-
-func (g *Generator) forRangeStmt(n *ast.ForStmt) error {
-	oz, ok := g.analyzer.ozs[n]
-	if ok {
-		return oz.Generate(g.ctx)
-	}
-
-	g.ctx.cw.Printf("for %s in range(", n.Range.Index)
-	err := genExpr(g.ctx, &n.Range.Low)
-	if err != nil {
-		return err
-	}
-	g.ctx.cw.Print(", ")
-	err = genExpr(g.ctx, &n.Range.High)
-	if err != nil {
-		return err
-	}
-	g.ctx.cw.Print("):")
-	g.ctx.cw.Println()
-	g.ctx.cw.Indent(1)
-	ast.Walk(g, &n.Block)
-	g.ctx.cw.Indent(-1)
-	return nil
-}
-
-func (g *Generator) forScanStmt(n *ast.ForStmt) error {
-	g.ctx.cw.Println("while True:")
-	g.ctx.cw.Indent(1)
-	g.ctx.cw.Println("try:")
-	g.ctx.cw.Indent(1)
-	g.scanStmt(n.Scan)
-	ast.Walk(g, &n.Block)
-	g.ctx.cw.Indent(-1)
-	g.ctx.cw.Println("except EOFError as _:")
-	g.ctx.cw.Indent(1)
-	g.ctx.cw.Println("break")
-	g.ctx.cw.Indent(-1)
-	g.ctx.cw.Indent(-1)
-	return nil
-}
-
-func (g *Generator) forScanlnStmt(n *ast.ForStmt) error {
-	g.ctx.cw.Println("while True:")
-	g.ctx.cw.Indent(1)
-	g.ctx.cw.Println("try:")
-	g.ctx.cw.Indent(1)
-	g.scanlnStmt(n.Scanln)
-	ast.Walk(g, &n.Block)
-	g.ctx.cw.Indent(-1)
-	g.ctx.cw.Println("except EOFError as _:")
-	g.ctx.cw.Indent(1)
-	g.ctx.cw.Println("break")
-	g.ctx.cw.Indent(-1)
-	g.ctx.cw.Indent(-1)
-	return nil
-}
-
-func (g *Generator) eolStmt(n *ast.EOLStmt) error {
-	oz, ok := g.analyzer.ozs[n]
-	if ok {
-		return oz.Generate(g.ctx)
-	}
-	g.ctx.cw.Println("_ = None")
-	return nil
-}
-
-func genExpr(ctx *Context, n *ast.Expr) error {
-	err := genLogicalOr(ctx, n.Left)
-	if err != nil {
-		return err
-	}
-	for _, c := range n.Right {
-		err := genOpLogicalOr(ctx, c)
 		if err != nil {
 			return err
 		}
@@ -321,178 +223,393 @@ func genExpr(ctx *Context, n *ast.Expr) error {
 	return nil
 }
 
-func genLogicalOr(ctx *Context, n *ast.LogicalOr) error {
-	err := genLogicalAnd(ctx, n.Left)
+// block writes head, then body indented, or pass if body writes nothing.
+func (g *generator) block(head string, body []ir.Stmt) error {
+	g.cw.Println(head)
+	g.cw.Indent(1)
+	before := g.cw.Len()
+	err := g.stmts(body, false)
+	if g.cw.Len() == before {
+		g.cw.Println("pass")
+	}
+	g.cw.Indent(-1)
+	return err
+}
+
+// until writes a loop that runs read and then body until read raises the
+// exception named exc.
+func (g *generator) until(exc string, read func() error, body []ir.Stmt) error {
+	g.cw.Println("while True:")
+	g.cw.Indent(1)
+	g.cw.Println("try:")
+	g.cw.Indent(1)
+	err := read()
+	g.cw.Indent(-1)
 	if err != nil {
 		return err
 	}
-	for _, c := range n.Right {
-		err := genOpLogicalAnd(ctx, c)
-		if err != nil {
-			return err
-		}
-	}
-	return nil
+	g.cw.Println("except " + exc + ":")
+	g.cw.Println("\tbreak")
+	err = g.stmts(body, false)
+	g.cw.Indent(-1)
+	return err
 }
 
-func genOpLogicalOr(ctx *Context, n *ast.OpLogicalOr) error {
-	ctx.cw.Print("||")
-	return genLogicalOr(ctx, n.LogicalOr)
-}
-
-func genLogicalAnd(ctx *Context, n *ast.LogicalAnd) error {
-	err := genRelative(ctx, n.Left)
-	if err != nil {
-		return err
-	}
-	for _, c := range n.Right {
-		err := genOpRelative(ctx, c)
-		if err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func genOpLogicalAnd(ctx *Context, n *ast.OpLogicalAnd) error {
-	ctx.cw.Print("&&")
-	return genLogicalAnd(ctx, n.LogicalAnd)
-}
-
-func genRelative(ctx *Context, n *ast.Relative) error {
-	err := genAddition(ctx, n.Left)
-	if err != nil {
-		return err
-	}
-	for _, c := range n.Right {
-		err := genOpAddition(ctx, c)
-		if err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func genOpRelative(ctx *Context, n *ast.OpRelative) error {
-	ctx.cw.Print(string(n.Operator))
-	return genRelative(ctx, n.Relative)
-}
-
-func genAddition(ctx *Context, n *ast.Addition) error {
-	err := genMultiplication(ctx, n.Left)
-	if err != nil {
-		return err
-	}
-	for _, c := range n.Right {
-		err := genOpMultiplication(ctx, c)
-		if err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func genOpAddition(ctx *Context, n *ast.OpAddition) error {
-	ctx.cw.Print(string(n.Operator))
-	return genAddition(ctx, n.Addition)
-}
-
-func genMultiplication(ctx *Context, n *ast.Multiplication) error {
-	err := genUnary(ctx, n.Unary)
-	if err != nil {
-		return err
-	}
-	if n.Exponent != nil {
-		ctx.cw.Print("**")
-		return genPrimary(ctx, n.Exponent)
-	}
-	return nil
-}
-
-func genOpMultiplication(ctx *Context, n *ast.OpMultiplication) error {
-	ctx.cw.Print(string(n.Operator))
-	return genMultiplication(ctx, n.Factor)
-}
-
-func genUnary(ctx *Context, n *ast.Unary) error {
-	switch {
-	case n.Value != nil:
-		return genPrimary(ctx, n.Value)
-
-	case n.Negated != nil:
-		ctx.cw.Print("-")
-		return genPrimary(ctx, n.Negated)
-	}
-	panic("unreachable")
-}
-
-func genPrimary(ctx *Context, n *ast.Primary) error {
-	switch {
-	case n.ModuleCallExpr != nil:
-		return genModuleCallExpr(ctx, n.ModuleCallExpr)
-
-	case n.CallExpr != nil:
-		return fmt.Errorf("%w: %s", gen.ErrUnsupportedFunction, n.CallExpr.Ident)
-
-	case n.Variable != nil:
-		ctx.cw.Print(n.Variable.Ident)
-		for _, i := range n.Variable.Indices {
-			ctx.cw.Print("[")
-			err := genExpr(ctx, &i)
-			if err != nil {
-				return err
+// decl writes the declaration s. A variable needs no declaration in Python,
+// so the variables in scanned, which are read before they are used, are left
+// out.
+func (g *generator) decl(s *ir.Decl, scanned map[string]bool) error {
+	zero := zeros[s.Type.Kind]
+	if s.Type.Dims == 0 {
+		for _, name := range s.Names {
+			if !scanned[name] {
+				g.cw.Println(g.dialect.VarName(name) + " = " + zero)
 			}
-			ctx.cw.Print("]")
 		}
-		return nil
-
-	case n.BasicLit != nil:
-		return genBasicLit(ctx, n.BasicLit)
-
-	case n.SubExpr != nil:
-		return genExpr(ctx, n.SubExpr)
-	}
-	panic("unreachable")
-}
-
-func genBasicLit(ctx *Context, n *ast.BasicLit) error {
-	switch {
-	case n.FloatLit != nil:
-		ctx.cw.Printf("%f", *n.FloatLit)
-		return nil
-
-	case n.IntLit != nil:
-		ctx.cw.Printf("%d", *n.IntLit)
-		return nil
-
-	case n.StringLit != nil:
-		ctx.cw.Printf("%q", *n.StringLit)
 		return nil
 	}
 
-	panic("unreachable")
-}
-
-var moduleCallExprs = map[string]string{
-	"math.min": "min",
-	"math.max": "max",
-}
-
-func genModuleCallExpr(ctx *Context, n *ast.ModuleCallExpr) error {
-	key := n.Module + "." + n.Ident
-	name, ok := moduleCallExprs[key]
-	if !ok {
-		return fmt.Errorf("%w: %s", gen.ErrUnsupportedFunction, key)
+	lengths, err := g.exprs(s.Lengths)
+	if err != nil {
+		return err
 	}
-	ctx.cw.Print(name + "(")
-	for i := range n.Args {
-		if i > 0 {
-			ctx.cw.Print(", ")
+	last := lengths[len(lengths)-1]
+	switch s.Lengths[len(lengths)-1].(type) {
+	case *ir.IntLit, *ir.Var, *ir.Call:
+	default:
+		last = "(" + last + ")"
+	}
+	init := "[" + zero + "] * " + last
+	for i := len(lengths) - 2; i >= 0; i-- {
+		init = "[" + init + " for _ in range(" + lengths[i] + ")]"
+	}
+	for _, name := range s.Names {
+		g.lengths[name] = lengths
+		g.cw.Println(g.dialect.VarName(name) + " = " + init)
+	}
+	return nil
+}
+
+func (g *generator) exprs(xs []ir.Expr) ([]string, error) {
+	out := make([]string, len(xs))
+	for i, x := range xs {
+		s, err := g.dialect.Expr(x)
+		if err != nil {
+			return nil, err
 		}
-		if err := genExpr(ctx, &n.Args[i]); err != nil {
+		out[i] = s
+	}
+	return out, nil
+}
+
+// conv returns the entry of convs for the type of t.
+func conv(t ir.Target) (string, error) {
+	c, ok := convs[t.Type.Kind]
+	if !ok || t.Type.Dims > 0 {
+		return "", fmt.Errorf("%w: %s", gen.ErrUnsupportedType, t.Type)
+	}
+	return c, nil
+}
+
+// one returns the expression that converts the token that the expression
+// token holds with c.
+func one(c, token string) string {
+	switch c {
+	case "":
+		return token
+	case "bool":
+		return token + ` == "true"`
+	}
+	return c + "(" + token + ")"
+}
+
+// all returns the expression that reads a line and converts each of its
+// tokens with c. The expression is a list if list is set, and otherwise can
+// be any iterable.
+func all(c string, list bool) string {
+	switch {
+	case c == "":
+		return "input().split()"
+	case c == "bool":
+		return `[token == "true" for token in input().split()]`
+	case list:
+		return "list(map(" + c + ", input().split()))"
+	}
+	return "map(" + c + ", input().split())"
+}
+
+// next writes the statements that read the next token into each of targets.
+func (g *generator) next(targets []ir.Target) error {
+	for _, t := range targets {
+		c, err := conv(t)
+		if err != nil {
+			return err
+		}
+		ref, err := g.target(t)
+		if err != nil {
+			return err
+		}
+		g.cw.Println(ref + " = " + one(c, "next(tokens)"))
+	}
+	return nil
+}
+
+// row is the part of a line that a loop reads into an array: one element per
+// token, from index low up to high.
+type row struct {
+	// target is the array, or the row of an array of more dimensions, that
+	// the elements belong to.
+	target    ir.Target
+	low, high ir.Expr
+}
+
+// arrayLoop returns the row that the loop s reads, if all its body does is
+// scan one token into the element of an array at the loop's index.
+func arrayLoop(s *ir.ForRange) (row, bool) {
+	if len(s.Body) != 1 {
+		return row{}, false
+	}
+	scan, ok := s.Body[0].(*ir.Scan)
+	if !ok || len(scan.Targets) != 1 {
+		return row{}, false
+	}
+	t := scan.Targets[0]
+	if len(t.Indices) == 0 || t.Name == s.Index {
+		return row{}, false
+	}
+	last, ok := t.Indices[len(t.Indices)-1].(*ir.Var)
+	if !ok || last.Name != s.Index || len(last.Indices) > 0 {
+		return row{}, false
+	}
+	outer := t.Indices[:len(t.Indices)-1]
+	indexed := false
+	for _, x := range outer {
+		ir.Inspect(x, func(x ir.Expr) bool {
+			if v, ok := x.(*ir.Var); ok && v.Name == s.Index {
+				indexed = true
+			}
+			return true
+		})
+	}
+	if indexed {
+		return row{}, false
+	}
+	t.Indices = outer
+	return row{target: t, low: s.Low, high: s.High}, true
+}
+
+// line writes the statement that reads one line of input, if body starts
+// with the statements that read one: scans of single tokens, then possibly a
+// loop that reads the rest of the line into an array, then the end of the
+// line. The array can be declared among them, in which case the read creates
+// it. line returns the number of statements of body that it wrote, which is
+// zero if body doesn't start with a line.
+func (g *generator) line(body []ir.Stmt, top bool) (int, error) {
+	if g.tokens {
+		return 0, nil
+	}
+
+	var scalars []ir.Target
+	var decl *ir.Decl
+	var loop *row
+
+	n := 0
+scan:
+	for ; n < len(body); n++ {
+		switch s := body[n].(type) {
+		case *ir.Scan:
+			if loop != nil {
+				return 0, nil
+			}
+			scalars = append(scalars, s.Targets...)
+		case *ir.Decl:
+			if decl != nil || loop != nil || s.Type.Dims != 1 || len(s.Names) != 1 {
+				return 0, nil
+			}
+			decl = s
+		case *ir.ForRange:
+			r, ok := arrayLoop(s)
+			if !ok || loop != nil {
+				return 0, nil
+			}
+			loop = &r
+		default:
+			break scan
+		}
+	}
+	if len(scalars) == 0 && loop == nil {
+		return 0, nil
+	}
+	if n < len(body) {
+		if _, ok := body[n].(*ir.EOL); !ok {
+			return 0, nil
+		}
+		n++
+	} else if !top {
+		return 0, nil
+	}
+
+	// A declaration among the statements has to be of the array that the
+	// loop fills from its start to its end, and nothing else on the line
+	// can refer to the array.
+	if decl != nil {
+		if loop == nil || loop.target.Name != decl.Names[0] || len(loop.target.Indices) > 0 {
+			return 0, nil
+		}
+		for _, t := range scalars {
+			if t.Name == decl.Names[0] {
+				return 0, nil
+			}
+		}
+	}
+
+	ok, err := g.read(scalars, loop, decl)
+	if !ok || err != nil {
+		return 0, err
+	}
+	return n, nil
+}
+
+// read writes the statement that reads a line holding a token for each of
+// scalars, followed by the elements of loop if it is not nil. decl is the
+// declaration of the array of loop, if the line includes it. read writes
+// nothing and returns false if the line can't be read in one statement.
+func (g *generator) read(scalars []ir.Target, loop *row, decl *ir.Decl) (bool, error) {
+	refs := make([]string, len(scalars))
+	cs := make([]string, len(scalars))
+	same := true
+	for i, t := range scalars {
+		var err error
+		cs[i], err = conv(t)
+		if err != nil {
+			return false, err
+		}
+		refs[i], err = g.target(t)
+		if err != nil {
+			return false, err
+		}
+		same = same && cs[i] == cs[0]
+	}
+
+	if loop == nil {
+		switch {
+		case len(scalars) == 1:
+			g.cw.Println(refs[0] + " = " + one(cs[0], "input()"))
+		case same:
+			g.cw.Println(strings.Join(refs, ", ") + " = " + all(cs[0], false))
+		default:
+			g.cw.Println(strings.Join(refs, ", ") + " = input().split()")
+			for i, c := range cs {
+				if c != "" {
+					g.cw.Println(refs[i] + " = " + one(c, refs[i]))
+				}
+			}
+		}
+		return true, nil
+	}
+
+	c, err := conv(ir.Target{Type: eval.Type{Kind: loop.target.Type.Kind}})
+	if err != nil {
+		return false, err
+	}
+	ref, err := g.target(loop.target)
+	if err != nil {
+		return false, err
+	}
+	low, err := g.dialect.Expr(loop.low)
+	if err != nil {
+		return false, err
+	}
+	high, err := g.dialect.Expr(loop.high)
+	if err != nil {
+		return false, err
+	}
+
+	// The read can replace the whole array if the loop fills all of it.
+	whole := false
+	if _, ok := loop.low.(*ir.IntLit); ok && low == "0" {
+		lengths := g.lengths[loop.target.Name]
+		if decl != nil {
+			lengths, err = g.exprs(decl.Lengths)
+			if err != nil {
+				return false, err
+			}
+		}
+		at := len(loop.target.Indices)
+		whole = at < len(lengths) && lengths[at] == high
+	}
+	if decl != nil {
+		if !whole {
+			return false, nil
+		}
+		g.lengths[decl.Names[0]] = []string{high}
+	}
+
+	if len(scalars) > 0 {
+		if !whole || !same || cs[0] != c {
+			return false, errNotLines
+		}
+		g.cw.Println(strings.Join(refs, ", ") + ", *" + ref + " = " + all(c, false))
+		return true, nil
+	}
+
+	if !whole {
+		ref += "[" + low + ":" + high + "]"
+	}
+	g.cw.Println(ref + " = " + all(c, true))
+	return true, nil
+}
+
+func (g *generator) target(t ir.Target) (string, error) {
+	return g.dialect.Expr(&ir.Var{Name: t.Name, Indices: t.Indices, Typ: t.Type})
+}
+
+func (g *generator) assign(s *ir.Assign) error {
+	ref, err := g.target(s.Target)
+	if err != nil {
+		return err
+	}
+	v, err := g.dialect.Expr(s.Value)
+	if err != nil {
+		return err
+	}
+	g.cw.Println(ref + " = " + v)
+	return nil
+}
+
+func (g *generator) ifStmt(s *ir.If) error {
+	for i, b := range s.Branches {
+		head := "else:"
+		if b.Cond != nil {
+			cond, err := g.dialect.Expr(b.Cond)
+			if err != nil {
+				return err
+			}
+			head = "if " + cond + ":"
+			if i > 0 {
+				head = "el" + head
+			}
+		}
+		err := g.block(head, b.Body)
+		if err != nil {
 			return err
 		}
 	}
-	ctx.cw.Print(")")
 	return nil
+}
+
+func (g *generator) forRange(s *ir.ForRange) error {
+	high, err := g.dialect.Expr(s.High)
+	if err != nil {
+		return err
+	}
+	bounds := high
+	if low, ok := s.Low.(*ir.IntLit); !ok || low.Value != 0 {
+		l, err := g.dialect.Expr(s.Low)
+		if err != nil {
+			return err
+		}
+		bounds = l + ", " + high
+	}
+	return g.block("for "+g.dialect.VarName(s.Index)+" in range("+bounds+"):", s.Body)
 }

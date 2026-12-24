@@ -1,4 +1,4 @@
 N = int(input())
 S = [""] * N
-for i in range(0, N):
+for i in range(N):
 	S[i] = input()

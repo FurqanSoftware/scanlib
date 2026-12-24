@@ -32,8 +32,7 @@ type language struct {
 
 	// tool is the program that build needs, and build returns the command
 	// that runs the code in the file src, compiling it into dir first if
-	// the language needs that. build is nil for a language whose generated
-	// code the tests don't run.
+	// the language needs that.
 	tool  string
 	build func(t *testing.T, src, dir string) []string
 }
@@ -65,6 +64,8 @@ var (
 			key:   "py3",
 			ext:   ".py",
 			genFn: py3.Generate,
+			tool:  "python3",
+			build: buildPy3,
 		},
 	}
 )
@@ -198,6 +199,10 @@ func buildGo1(t *testing.T, src, dir string) []string {
 	return []string{bin}
 }
 
+func buildPy3(t *testing.T, src, dir string) []string {
+	return []string{"python3", src}
+}
+
 // TestGeneratedCode builds the golden file of every spec and runs it against
 // each input that the spec accepts. The program must read the input and exit
 // cleanly. A language is skipped if its toolchain is not installed.
@@ -206,9 +211,6 @@ func TestGeneratedCode(t *testing.T) {
 		t.Skip("builds and runs generated code")
 	}
 	for _, l := range langs {
-		if l.build == nil {
-			continue
-		}
 		t.Run(l.key, func(t *testing.T) {
 			_, err := exec.LookPath(l.tool)
 			if err != nil {

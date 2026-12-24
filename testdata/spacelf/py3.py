@@ -1,5 +1,9 @@
-R, C = map(int, input().split())
-for i in range(0, R):
-	for j in range(0, C):
-		X = string(_.pop(0))
-	_ = None
+import sys
+
+tokens = iter(sys.stdin.read().split())
+
+R = int(next(tokens))
+C = int(next(tokens))
+for i in range(R):
+	for j in range(C):
+		X = next(tokens)

@@ -1,16 +1,17 @@
-_ = None
-N = int(input())
+import sys
+
+tokens = iter(sys.stdin.read().split())
+
+N = int(next(tokens))
 s = 0
 t = 0
-f = 
+f = 0.0
 s = 0
 t = 0
 f = 0
-for i in range(0, N):
-	if _ == None: _ = input().split()
-	A = int(_.pop(0))
-	s = s+A
-	t = t+A
+for i in range(N):
+	A = int(next(tokens))
+	s = s + A
+	t = t + A
 	f = A
-_ = None
-X = input()
+X = next(tokens)

@@ -1,13 +1,17 @@
-_ = None
-N = int(input())
-for i in range(0, N):
-	if _ == None: _ = input().split()
-	q = int(_.pop(0))
-	if q==1:
-		w = string(_.pop(0))
-	elif q==2:
-		l = int(_.pop(0))
-		h = int(_.pop(0))
+import sys
+
+tokens = iter(sys.stdin.read().split())
+
+N = int(next(tokens))
+for i in range(N):
+	l = 0
+	h = 0
+	w = ""
+	q = int(next(tokens))
+	if q == 1:
+		w = next(tokens)
+	elif q == 2:
+		l = int(next(tokens))
+		h = int(next(tokens))
 	else:
 		pass
-	_ = None

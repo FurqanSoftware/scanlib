@@ -1,12 +1,16 @@
-_ = None
-T = int(input())
-for i in range(0, T):
-	n = int(input())
-	for j in range(0, n):
-		if _ == None: _ = input().split()
-		k = string(_.pop(0))
-		m = int(_.pop(0))
-		d = list(map(string, input().split()))
-	q = int(input())
-	for j in range(0, q):
-		k = input()
+import sys
+
+tokens = iter(sys.stdin.read().split())
+
+T = int(next(tokens))
+for i in range(T):
+	n = int(next(tokens))
+	for j in range(n):
+		k = next(tokens)
+		m = int(next(tokens))
+		d = [""] * m
+		for u in range(m):
+			d[u] = next(tokens)
+	q = int(next(tokens))
+	for j in range(q):
+		k = next(tokens)

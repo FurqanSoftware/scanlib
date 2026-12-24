@@ -1,14 +1,21 @@
-_ = None
-T = int(input())
-for i in range(0, T):
-	n, q = map(int, input().split())
-	A = list(map(int, input().split()))
-	for j in range(0, q):
-		if _ == None: _ = input().split()
-		c = int(_.pop(0))
-		if c==1:
-			x = int(_.pop(0))
-			y = int(_.pop(0))
-		elif c==2:
-			idx = int(_.pop(0))
-		_ = None
+import sys
+
+tokens = iter(sys.stdin.read().split())
+
+T = int(next(tokens))
+for i in range(T):
+	n = int(next(tokens))
+	q = int(next(tokens))
+	A = [0] * n
+	for j in range(n):
+		A[j] = int(next(tokens))
+	for j in range(q):
+		x = 0
+		y = 0
+		idx = 0
+		c = int(next(tokens))
+		if c == 1:
+			x = int(next(tokens))
+			y = int(next(tokens))
+		elif c == 2:
+			idx = int(next(tokens))

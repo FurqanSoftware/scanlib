@@ -1,3 +1,3 @@
 T = int(input())
-for i in range(0, T):
+for i in range(T):
 	N = int(input())
