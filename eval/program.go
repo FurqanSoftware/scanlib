@@ -69,7 +69,7 @@ func symbolValue(sym *symbol, s *state) reflect.Value {
 		return reflect.ValueOf(&v)
 	}
 
-	if sym.typ.array {
+	if sym.typ.isArray() {
 		a := &s.arrays[sym.slot]
 		switch sym.typ.kind {
 		case kindBool:

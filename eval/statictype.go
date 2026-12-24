@@ -1,6 +1,9 @@
 package eval
 
-import "math"
+import (
+	"math"
+	"strings"
+)
 
 // kind identifies the element of a static type.
 type kind uint8
@@ -29,11 +32,12 @@ var kindNames = [...]string{
 	kindUntypedFloat: "untyped float",
 }
 
-// typ is the static type of a variable or an expression. With array set, it is
-// an array whose elements are of the given kind.
+// typ is the static type of a variable or an expression. With dims above
+// zero, it is an array of that many dimensions whose innermost elements are of
+// the given kind.
 type typ struct {
-	kind  kind
-	array bool
+	kind kind
+	dims uint8
 }
 
 var (
@@ -57,27 +61,31 @@ var basicTypes = map[string]typ{
 	"string":  typString,
 }
 
-// arrayOf returns the type of an array with elements of type t.
+// arrayOf returns the type of an array with elements of type t, which has one
+// dimension more than t.
 func arrayOf(t typ) typ {
-	return typ{kind: t.kind, array: true}
+	return typ{kind: t.kind, dims: t.dims + 1}
 }
 
-// elem returns the element type of the array type t.
+// isArray reports whether t is an array type.
+func (t typ) isArray() bool {
+	return t.dims > 0
+}
+
+// elem returns the element type of the array type t, which has one dimension
+// less than t.
 func (t typ) elem() typ {
-	return typ{kind: t.kind}
+	return typ{kind: t.kind, dims: t.dims - 1}
 }
 
 func (t typ) String() string {
-	if t.array {
-		return "[]" + kindNames[t.kind]
-	}
-	return kindNames[t.kind]
+	return strings.Repeat("[]", int(t.dims)) + kindNames[t.kind]
 }
 
 // isInteger reports whether t is an integer type or an untyped integer
 // constant.
 func (t typ) isInteger() bool {
-	if t.array {
+	if t.isArray() {
 		return false
 	}
 	switch t.kind {
@@ -89,7 +97,7 @@ func (t typ) isInteger() bool {
 
 // isFloat reports whether t is a float type or an untyped float constant.
 func (t typ) isFloat() bool {
-	if t.array {
+	if t.isArray() {
 		return false
 	}
 	switch t.kind {
@@ -106,7 +114,7 @@ func (t typ) isNumeric() bool {
 
 // isUntyped reports whether t is the type of an untyped constant.
 func (t typ) isUntyped() bool {
-	return !t.array && (t.kind == kindUntypedInt || t.kind == kindUntypedFloat)
+	return !t.isArray() && (t.kind == kindUntypedInt || t.kind == kindUntypedFloat)
 }
 
 // rank orders the typed numeric kinds from narrowest to widest.
@@ -133,7 +141,7 @@ func (t typ) rank() int {
 // both float64. Two typed numeric operands take the wider of their types.
 // Other types combine only with themselves, and arrays don't combine at all.
 func unify(a, b typ) (typ, bool) {
-	if a.array || b.array {
+	if a.isArray() || b.isArray() {
 		return typ{}, false
 	}
 	if !a.isNumeric() || !b.isNumeric() {
@@ -180,7 +188,7 @@ func assignable(to, from typ) bool {
 	if to == from {
 		return true
 	}
-	if to.array || from.array {
+	if to.isArray() || from.isArray() {
 		return false
 	}
 	switch {
@@ -197,7 +205,7 @@ func assignable(to, from typ) bool {
 // v fits in 32 bits and an int64 otherwise, and an untyped float constant
 // becomes a float64. Other types are returned as they are.
 func defaultType(t typ, v int64) typ {
-	if t.array {
+	if t.isArray() {
 		return t
 	}
 	switch t.kind {
@@ -228,7 +236,7 @@ const (
 // storage returns the group of slots that holds values of type t. Both
 // integer types share the int slots, and both float types the float slots.
 func (t typ) storage() storage {
-	if t.array {
+	if t.isArray() {
 		return storageArray
 	}
 	switch t.kind {

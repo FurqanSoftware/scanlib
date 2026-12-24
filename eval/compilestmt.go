@@ -247,7 +247,7 @@ func (c *compiler) target(pos lexer.Position, n *ast.Reference) (target, error) 
 	}
 	slot := sym.slot
 
-	if !sym.typ.array {
+	if !sym.typ.isArray() {
 		if len(n.Indices) > 0 {
 			return target{}, ErrInvalidOperation{Pos: n.Indices[0].Pos}
 		}
@@ -316,7 +316,7 @@ func (c *compiler) assign(n *ast.AssignStmt) (stmt, error) {
 	if err != nil {
 		return nil, err
 	}
-	if t.typ.array || !assignable(t.typ, val.typ) {
+	if t.typ.isArray() || !assignable(t.typ, val.typ) {
 		return nil, ErrInvalidOperation{Pos: n.Pos}
 	}
 	if t.typ.isNumeric() {
@@ -373,7 +373,7 @@ func (c *compiler) scan(pos lexer.Position, refs []ast.Reference, line bool) (sc
 
 		var sc scanner
 		switch {
-		case t.typ.array:
+		case t.typ.isArray():
 		case line:
 			if t.typ == typString {
 				sc = read(pos, t.index, t.setString, (*Input).readStringLn)

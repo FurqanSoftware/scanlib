@@ -219,7 +219,7 @@ func builtinLen(pos lexer.Position, args []operand) (operand, error) {
 		str := arg.s
 		return operand{typ: typInt, i: func(s *state) int64 { return int64(len(str(s))) }}, nil
 	}
-	if !arg.typ.array {
+	if !arg.typ.isArray() {
 		return operand{}, ErrInvalidArgument{Pos: pos}
 	}
 

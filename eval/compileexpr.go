@@ -296,7 +296,7 @@ func (c *compiler) variable(pos lexer.Position, n *ast.Variable) (operand, error
 	switch {
 	case sym.constant:
 		o = constBool(sym.value)
-	case sym.typ.array:
+	case sym.typ.isArray():
 		slot := sym.slot
 		o = operand{typ: sym.typ, a: func(s *state) *array { return &s.arrays[slot] }}
 	default:
@@ -305,7 +305,7 @@ func (c *compiler) variable(pos lexer.Position, n *ast.Variable) (operand, error
 
 	for k := range n.Indices {
 		x := &n.Indices[k]
-		if !o.typ.array {
+		if !o.typ.isArray() {
 			return operand{}, ErrInvalidOperation{Pos: x.Pos}
 		}
 		idx, err := c.expr(x)

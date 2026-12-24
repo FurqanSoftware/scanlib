@@ -50,6 +50,8 @@ func TestUnify(t *testing.T) {
 		{arrayOf(typInt), arrayOf(typInt), typ{}, false},
 		{arrayOf(typInt), typInt, typ{}, false},
 		{arrayOf(typString), typString, typ{}, false},
+		{arrayOf(arrayOf(typInt)), arrayOf(arrayOf(typInt)), typ{}, false},
+		{arrayOf(arrayOf(typInt)), arrayOf(typInt), typ{}, false},
 
 		{typ{}, typ{}, typ{}, false},
 	}
@@ -103,6 +105,10 @@ func TestAssignable(t *testing.T) {
 		{arrayOf(typFloat64), arrayOf(typInt), false},
 		{arrayOf(typInt), typInt, false},
 		{typInt, arrayOf(typInt), false},
+		{arrayOf(arrayOf(typInt)), arrayOf(arrayOf(typInt)), true},
+		{arrayOf(arrayOf(typInt)), arrayOf(typInt), false},
+		{arrayOf(typInt), arrayOf(arrayOf(typInt)), false},
+		{arrayOf(arrayOf(typInt)).elem(), arrayOf(typInt), true},
 
 		// Nothing is assigned to an untyped constant or an invalid type.
 		{typUntypedInt, typInt, false},
@@ -155,6 +161,8 @@ func TestTypString(t *testing.T) {
 		{typUntypedFloat, "untyped float"},
 		{arrayOf(typString), "[]string"},
 		{arrayOf(typInt64).elem(), "int64"},
+		{arrayOf(arrayOf(typInt)), "[][]int"},
+		{arrayOf(arrayOf(arrayOf(typBool))).elem(), "[][]bool"},
 	}
 	for _, tt := range tests {
 		if got := tt.t.String(); got != tt.want {

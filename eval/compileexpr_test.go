@@ -87,7 +87,7 @@ func (e *exprEnv) value(o operand) (v any, err error) {
 		return o.ci, nil
 	case o.typ == typUntypedFloat:
 		return o.cf, nil
-	case o.typ.array:
+	case o.typ.isArray():
 		return *o.a(e.state), nil
 	}
 	switch o.typ.storage() {
