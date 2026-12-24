@@ -71,6 +71,11 @@ func intResult(t typ) result[int64] {
 	}
 }
 
+// boolResult is a result of type bool.
+func boolResult(f func(*state) bool) operand {
+	return operand{typ: typBool, b: f}
+}
+
 // builtin1 returns the builtin for a function fn of one parameter. fn may
 // panic with an error.
 func builtin1[A, R any](pa param[A], res result[R], fn func(A) R) builtin {

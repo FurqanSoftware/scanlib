@@ -57,6 +57,21 @@ func (e ErrInvalidArgument) Error() string {
 	return fmt.Sprintf("%d:%d: invalid argument", e.Pos.Line, e.Pos.Column)
 }
 
+// ErrInvalidPattern is returned when the pattern passed to a regexp function
+// is not a valid regular expression.
+type ErrInvalidPattern struct {
+	Pos lexer.Position
+	Err error
+}
+
+func (e ErrInvalidPattern) Error() string {
+	return fmt.Sprintf("%d:%d: %s", e.Pos.Line, e.Pos.Column, e.Err)
+}
+
+func (e ErrInvalidPattern) Unwrap() error {
+	return e.Err
+}
+
 type ErrInvalidOperation struct {
 	Pos lexer.Position
 }
