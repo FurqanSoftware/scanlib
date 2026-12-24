@@ -20,6 +20,11 @@ type Generator struct {
 
 // Generate generates Go source code from a Scanspec AST.
 func Generate(n *ast.Source) ([]byte, error) {
+	err := gen.CheckArrays(n)
+	if err != nil {
+		return nil, err
+	}
+
 	ctx := Context{
 		types:   map[string]string{},
 		imports: map[string]bool{},

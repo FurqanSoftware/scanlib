@@ -21,6 +21,11 @@ type Generator struct {
 
 // Generate generates Python 3 source code from a Scanspec AST.
 func Generate(n *ast.Source) ([]byte, error) {
+	err := gen.CheckArrays(n)
+	if err != nil {
+		return nil, err
+	}
+
 	ctx := Context{
 		types: map[string]string{},
 		cw:    code.NewWriter("\t"),

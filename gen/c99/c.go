@@ -23,6 +23,11 @@ type Generator struct {
 // Generate generates C99 source code from a Scanspec AST. It returns
 // [gen.ErrUnsupportedType] if the Scanspec uses the string type.
 func Generate(n *ast.Source) ([]byte, error) {
+	err := gen.CheckArrays(n)
+	if err != nil {
+		return nil, err
+	}
+
 	ctx := Context{
 		types:    map[string]string{},
 		includes: map[string]bool{},
