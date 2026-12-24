@@ -139,6 +139,18 @@ string
 []T
 ```
 
+A Scanspec is type-checked before any input is read. An undefined name, a mismatch of types, or a call with the wrong arguments is an error wherever it appears, including in a branch that the input never reaches.
+
+#### Constants
+
+```
+true  false
+```
+
+`true` and `false` are predeclared constants of type `bool`.
+
+An integer literal such as `10` or a float literal such as `2.5` has no type of its own. It takes the type of the operand it is used with, so `n < 10` compares in the type of `n`, and `n * 0.5` is a `float64` when `n` is an integer. A literal used on its own is an `int` if it fits in 32 bits and an `int64` otherwise, or a `float64` if it is a float literal.
+
 #### Operators
 
 ```
@@ -147,7 +159,15 @@ string
 &&  ||
 ```
 
-The `**` operator performs exponentiation.
+When the operands of an arithmetic or comparison operator have different numeric types, the narrower is converted to the wider, in the order `int`, `int64`, `float32`, `float64`. The order of the operands does not matter.
+
+`==` and `!=` also compare two strings or two bools. The other comparison operators and the arithmetic operators work on numbers only.
+
+Dividing an integer by zero is an error.
+
+The `**` operator performs exponentiation. An integer raised to an integer is an integer, and the exponent must not be negative. If either operand is a float, the result is a `float64`.
+
+`&&` and `||` evaluate their right operand only if the left one does not decide the result, so `i == 0 || A[i-1] <= A[i]` is safe when `i` is `0`.
 
 #### Check Statements
 
@@ -165,6 +185,12 @@ var e, f float64
 var a, b string
 var G [R]string
 ```
+
+A variable declared in the block of a `for` or `if` statement, and the index of a for range statement, exist only until the end of that block. A block can declare a name that an enclosing block already declares, which hides the outer variable inside the block. Declaring a name twice in the same block is an error.
+
+A variable starts at its zero value every time its declaration runs, so a variable declared in the body of a loop starts fresh on every iteration.
+
+The length of an array is any integer expression that is not negative. Arrays have one dimension.
 
 #### Scan Statements
 
@@ -202,6 +228,8 @@ end
 s = s + A
 G[i] = G[i] + 1
 ```
+
+An integer can be assigned to a variable of either integer type or either float type, and a float to a variable of either float type. A float cannot be assigned to an integer variable.
 
 #### For Range Statements
 
@@ -246,7 +274,7 @@ eof
 #### Built-in Functions
 
 ```
-len(a): Returns the length of array a.
+len(a): Returns the length of array or string a.
 toInt64(s, b=10): Parses string s in base b and returns in int64.
 ```
 
@@ -270,15 +298,15 @@ arrays.range(A, lo, hi): Returns true if all elements are in [lo, hi].
 Mathematical functions.
 
 ```
-math.abs(n): Returns the absolute value of n.
-math.min(a, b): Returns the minimum of a and b.
-math.max(a, b): Returns the maximum of a and b.
+math.abs(n): Returns the absolute value of n, in the type of n.
+math.min(a, b): Returns the minimum of a and b, in the wider of their types.
+math.max(a, b): Returns the maximum of a and b, in the wider of their types.
 math.sqrt(n): Returns the square root of n.
 math.log2(n): Returns the base-2 logarithm of n.
 math.ceil(n): Returns the smallest integer not less than n.
 math.floor(n): Returns the largest integer not greater than n.
-math.pow(n, e): Returns n raised to the power of e.
-math.sum(a...): Returns the sum of the arguments.
+math.pow(n, e): Returns n raised to the power of e, as the ** operator does.
+math.sum(a...): Returns the sum of the arguments, which are integers and arrays of integers.
 ```
 
 ##### graphs
@@ -391,6 +419,18 @@ The evaluator supports timeout and cancellation via Go's `context.Context`:
 ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 defer cancel()
 values, err := eval.Evaluate(source, input, eval.WithContext(ctx))
+```
+
+`Evaluate` returns the values of the variables declared at the top level of the Scanspec.
+
+To find the errors in a Scanspec without an input, such as when it is saved, use `Check`:
+
+``` go
+source, err := ast.ParseString("scanspec", src)
+if err != nil {
+	return err
+}
+err = eval.Check(source)
 ```
 
 ## Editor Support
