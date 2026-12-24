@@ -69,6 +69,15 @@ func round32(f floatExpr) floatExpr {
 	return func(s *state) float64 { return float64(float32(f(s))) }
 }
 
+// typed returns o with its default type if it is an untyped constant, and o
+// itself otherwise.
+func typed(o operand) operand {
+	if !o.typ.isUntyped() {
+		return o
+	}
+	return convert(o, defaultType(o.typ, o.ci))
+}
+
 // convert returns o as an operand of the typed numeric type t. The type of o
 // must be numeric and assignable to t, or the other float type.
 func convert(o operand, t typ) operand {

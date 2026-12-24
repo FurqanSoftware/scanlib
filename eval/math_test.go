@@ -3,179 +3,161 @@ package eval
 import (
 	"math"
 	"testing"
+
+	"github.com/alecthomas/participle/v2/lexer"
 )
 
-func TestMathAbs(t *testing.T) {
+func TestMathBuiltins(t *testing.T) {
+	g := float32(0.1)
+
 	tests := []struct {
-		arg  interface{}
-		want interface{}
+		src  string
+		typ  typ
+		want any
 	}{
-		{5, 5},
-		{-5, 5},
-		{0, 0},
-		{int64(-7), int64(7)},
-		{int64(7), int64(7)},
-		{float32(-2.5), float32(2.5)},
-		{float64(-3.14), 3.14},
+		// The result of abs has the type of its argument.
+		{`math.abs(N)`, typInt, int64(7)},
+		{`math.abs(Z - N)`, typInt, int64(7)},
+		{`math.abs(Z)`, typInt, int64(0)},
+		{`math.abs(0 - M)`, typInt64, int64(5000000000)},
+		{`math.abs(-5)`, typInt, int64(5)},
+		{`math.abs(-5000000000)`, typInt64, int64(5000000000)},
+		{`math.abs(-F)`, typFloat64, 2.5},
+		{`math.abs(-G)`, typFloat32, float64(g)},
+		{`math.abs(-3.14)`, typFloat64, 3.14},
+
+		// min and max widen their arguments, whatever the order.
+		{`math.min(N, 3)`, typInt, int64(3)},
+		{`math.min(3, N)`, typInt, int64(3)},
+		{`math.min(3, 5)`, typInt, int64(3)},
+		{`math.min(N, M)`, typInt64, int64(7)},
+		{`math.min(M, N)`, typInt64, int64(7)},
+		{`math.min(3, 5000000000)`, typInt64, int64(3)},
+		{`math.min(F, N)`, typFloat64, 2.5},
+		{`math.min(N, F)`, typFloat64, 2.5},
+		{`math.min(3.5, 2.5)`, typFloat64, 2.5},
+		{`math.min(3, 2.5)`, typFloat64, 2.5},
+		{`math.min(G, 1)`, typFloat32, float64(g)},
+		{`math.min(G, F)`, typFloat64, float64(g)},
+		{`math.max(N, 3)`, typInt, int64(7)},
+		{`math.max(3, N)`, typInt, int64(7)},
+		{`math.max(N, M)`, typInt64, int64(5000000000)},
+		{`math.max(M, N)`, typInt64, int64(5000000000)},
+		{`math.max(F, N)`, typFloat64, 7.0},
+		{`math.max(N, F)`, typFloat64, 7.0},
+		{`math.max(3.5, 2.5)`, typFloat64, 3.5},
+		{`math.max(G, 0)`, typFloat32, float64(g)},
+		{`math.min(A[0], A[1]) <= math.max(A[0], A[1])`, typBool, true},
+
+		{`math.sqrt(16.0)`, typFloat64, 4.0},
+		{`math.sqrt(2)`, typFloat64, math.Sqrt2},
+		{`math.sqrt(N)`, typFloat64, math.Sqrt(7)},
+		{`math.log2(8.0)`, typFloat64, 3.0},
+		{`math.log2(A[0] + 6)`, typFloat64, 4.0},
+		{`math.ceil(2.3)`, typFloat64, 3.0},
+		{`math.ceil(F)`, typFloat64, 3.0},
+		{`math.ceil(N)`, typFloat64, 7.0},
+		{`math.floor(2.7)`, typFloat64, 2.0},
+		{`math.floor(F)`, typFloat64, 2.0},
+		{`math.floor(-F)`, typFloat64, -3.0},
+
+		// pow follows the rules of the ** operator.
+		{`math.pow(2, 10)`, typUntypedInt, int64(1024)},
+		{`math.pow(2.0, 3.0)`, typUntypedFloat, 8.0},
+		{`math.pow(N, 2)`, typInt, int64(49)},
+		{`math.pow(2, N)`, typInt, int64(128)},
+		{`math.pow(5, Z)`, typInt, int64(1)},
+		{`math.pow(M / 100000, 2)`, typInt64, int64(2500000000)},
+		{`math.pow(F, 2)`, typFloat64, 6.25},
+		{`math.pow(N, 0.5)`, typFloat64, math.Sqrt(7)},
+		{`math.pow(G, 2)`, typFloat64, math.Pow(float64(g), 2)},
+		{`N < math.pow(10, 6)`, typBool, true},
+		{`M < math.pow(10, 6)`, typBool, false},
+
+		// sum is an int unless an argument is an int64.
+		{`math.sum()`, typInt, int64(0)},
+		{`math.sum(1, 2, 3)`, typInt, int64(6)},
+		{`math.sum(N)`, typInt, int64(7)},
+		{`math.sum(N, M)`, typInt64, int64(5000000007)},
+		{`math.sum(5000000000, 1)`, typInt64, int64(5000000001)},
+		{`math.sum(A)`, typInt, int64(60)},
+		{`math.sum(L)`, typInt64, int64(1 << 40)},
+		{`math.sum(A, N, 1)`, typInt, int64(68)},
+		{`math.sum(A, L, A)`, typInt64, int64(1<<40 + 120)},
+		{`math.sum(A) > 0 && math.sum(A) < 61`, typBool, true},
 	}
 	for _, tt := range tests {
-		got, err := mathAbs(tt.arg)
-		if err != nil {
-			t.Errorf("math.abs(%v): unexpected error: %v", tt.arg, err)
-			continue
-		}
-		if got != tt.want {
-			t.Errorf("math.abs(%v) = %v, want %v", tt.arg, got, tt.want)
-		}
-	}
-}
-
-func TestMathAbs_Invalid(t *testing.T) {
-	if _, err := mathAbs("hello"); err == nil {
-		t.Error("expected error for string arg")
-	}
-	if _, err := mathAbs(1, 2); err == nil {
-		t.Error("expected error for two args")
-	}
-}
-
-func TestMathMin(t *testing.T) {
-	tests := []struct {
-		a, b interface{}
-		want interface{}
-	}{
-		{3, 5, 3},
-		{5, 3, 3},
-		{int64(10), int64(20), int64(10)},
-		{3.5, 2.5, 2.5},
-	}
-	for _, tt := range tests {
-		got, err := mathMin(tt.a, tt.b)
-		if err != nil {
-			t.Errorf("math.min(%v, %v): unexpected error: %v", tt.a, tt.b, err)
-			continue
-		}
-		if got != tt.want {
-			t.Errorf("math.min(%v, %v) = %v, want %v", tt.a, tt.b, got, tt.want)
-		}
-	}
-}
-
-func TestMathMax(t *testing.T) {
-	tests := []struct {
-		a, b interface{}
-		want interface{}
-	}{
-		{3, 5, 5},
-		{5, 3, 5},
-		{int64(10), int64(20), int64(20)},
-		{3.5, 2.5, 3.5},
-	}
-	for _, tt := range tests {
-		got, err := mathMax(tt.a, tt.b)
-		if err != nil {
-			t.Errorf("math.max(%v, %v): unexpected error: %v", tt.a, tt.b, err)
-			continue
-		}
-		if got != tt.want {
-			t.Errorf("math.max(%v, %v) = %v, want %v", tt.a, tt.b, got, tt.want)
-		}
-	}
-}
-
-func TestMathSqrt(t *testing.T) {
-	got, err := mathSqrt(16.0)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if got != 4.0 {
-		t.Errorf("math.sqrt(16) = %v, want 4", got)
-	}
-
-	got, err = mathSqrt(2)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if got != math.Sqrt(2) {
-		t.Errorf("math.sqrt(2) = %v, want %v", got, math.Sqrt(2))
-	}
-}
-
-func TestMathLog2(t *testing.T) {
-	got, err := mathLog2(8.0)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if got != 3.0 {
-		t.Errorf("math.log2(8) = %v, want 3", got)
-	}
-}
-
-func TestMathCeil(t *testing.T) {
-	got, err := mathCeil(2.3)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if got != 3.0 {
-		t.Errorf("math.ceil(2.3) = %v, want 3", got)
-	}
-}
-
-func TestMathFloor(t *testing.T) {
-	got, err := mathFloor(2.7)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if got != 2.0 {
-		t.Errorf("math.floor(2.7) = %v, want 2", got)
-	}
-}
-
-func TestMathPow(t *testing.T) {
-	tests := []struct {
-		name string
-		base interface{}
-		exp  interface{}
-		want interface{}
-	}{
-		{"int", 2, 10, 1024},
-		{"int zero exp", 5, 0, 1},
-		{"int64", int64(3), int64(4), int64(81)},
-		{"float64", 2.0, 3.0, 8.0},
-		{"int negative exp falls to float", 2, -1, 0.5},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, err := mathPow(tt.base, tt.exp)
+		t.Run(tt.src, func(t *testing.T) {
+			env := newExprEnv(t)
+			o, err := env.compile(t, tt.src)
 			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
+				t.Fatalf("compile: %v", err)
+			}
+			if o.typ != tt.typ {
+				t.Errorf("type = %s, want %s", o.typ, tt.typ)
+			}
+			got, err := env.value(o)
+			if err != nil {
+				t.Fatalf("evaluate: %v", err)
 			}
 			if got != tt.want {
-				t.Errorf("math.pow(%v, %v) = %v, want %v", tt.base, tt.exp, got, tt.want)
+				t.Errorf("value = %#v, want %#v", got, tt.want)
 			}
 		})
 	}
 }
 
-func TestMathSum(t *testing.T) {
+func TestMathBuiltinsErrors(t *testing.T) {
+	pos := lexer.Position{Filename: "test", Offset: 6, Line: 1, Column: 7}
+
 	tests := []struct {
-		name string
-		args []interface{}
-		want interface{}
+		src  string
+		want error
 	}{
-		{"ints", []interface{}{1, 2, 3}, 6},
-		{"int64s", []interface{}{int64(10), int64(20)}, int64(30)},
-		{"int array", []interface{}{[]int{1, 2, 3, 4}}, 10},
+		{`math.abs()`, ErrInvalidArgument{Pos: pos}},
+		{`math.abs(S)`, ErrInvalidArgument{Pos: pos}},
+		{`math.abs(A)`, ErrInvalidArgument{Pos: pos}},
+		{`math.abs(1, 2)`, ErrInvalidArgument{Pos: pos}},
+		{`math.min(N)`, ErrInvalidArgument{Pos: pos}},
+		{`math.min(N, S)`, ErrInvalidArgument{Pos: pos}},
+		{`math.min(S, S)`, ErrInvalidArgument{Pos: pos}},
+		{`math.min(B, B)`, ErrInvalidArgument{Pos: pos}},
+		{`math.min(1, 2, 3)`, ErrInvalidArgument{Pos: pos}},
+		{`math.max(N)`, ErrInvalidArgument{Pos: pos}},
+		{`math.max(A, N)`, ErrInvalidArgument{Pos: pos}},
+		{`math.sqrt()`, ErrInvalidArgument{Pos: pos}},
+		{`math.sqrt(S)`, ErrInvalidArgument{Pos: pos}},
+		{`math.log2(B)`, ErrInvalidArgument{Pos: pos}},
+		{`math.ceil(1, 2)`, ErrInvalidArgument{Pos: pos}},
+		{`math.floor(A)`, ErrInvalidArgument{Pos: pos}},
+		{`math.pow(2)`, ErrInvalidArgument{Pos: pos}},
+		{`math.pow(S, 2)`, ErrInvalidArgument{Pos: pos}},
+		{`math.pow(2, B)`, ErrInvalidArgument{Pos: pos}},
+		{`math.pow(2, 3, 4)`, ErrInvalidArgument{Pos: pos}},
+		{`math.sum(F)`, ErrInvalidArgument{Pos: pos}},
+		{`math.sum(1, 2.5)`, ErrInvalidArgument{Pos: pos}},
+		{`math.sum(S)`, ErrInvalidArgument{Pos: pos}},
+		{`math.sum(W)`, ErrInvalidArgument{Pos: pos}},
+		{`math.sum(A, Q)`, ErrInvalidArgument{Pos: pos}},
+
+		// A constant negative exponent is rejected when compiling.
+		{`math.pow(2, 0 - 1)`, ErrNegativeExponent{Pos: pos}},
+		{`math.pow(N, 0 - 1)`, ErrNegativeExponent{Pos: pos}},
 	}
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, err := mathSum(tt.args...)
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if got != tt.want {
-				t.Errorf("got %v, want %v", got, tt.want)
-			}
-		})
+		_, err := newExprEnv(t).compile(t, tt.src)
+		if err != tt.want {
+			t.Errorf("%s: err = %#v, want %#v", tt.src, err, tt.want)
+		}
+	}
+
+	env := newExprEnv(t)
+	o, err := env.compile(t, `math.pow(2, Z - 1)`)
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	_, err = env.value(o)
+	if err != (ErrNegativeExponent{Pos: pos}) {
+		t.Errorf("math.pow(2, Z - 1): err = %#v, want ErrNegativeExponent", err)
 	}
 }

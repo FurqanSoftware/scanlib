@@ -53,6 +53,14 @@ func intParam(o operand) (func(*state) int64, bool) {
 	return convert(o, typInt64).i, true
 }
 
+// floatParam accepts any integer or float.
+func floatParam(o operand) (func(*state) float64, bool) {
+	if !o.typ.isNumeric() {
+		return nil, false
+	}
+	return convert(o, typFloat64).f, true
+}
+
 // stringParam accepts a string.
 func stringParam(o operand) (func(*state) string, bool) {
 	if o.typ != typString {
@@ -68,6 +76,13 @@ type result[T any] func(func(*state) T) operand
 func intResult(t typ) result[int64] {
 	return func(f func(*state) int64) operand {
 		return operand{typ: t, i: f}
+	}
+}
+
+// floatResult returns a result of the float type t.
+func floatResult(t typ) result[float64] {
+	return func(f func(*state) float64) operand {
+		return operand{typ: t, f: f}
 	}
 }
 
