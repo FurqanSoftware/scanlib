@@ -17,6 +17,17 @@ func (e ErrUndefined) Error() string {
 	return fmt.Sprintf("%d:%d: undefined: "+e.Name, e.Pos.Line, e.Pos.Column)
 }
 
+// ErrRedeclared is returned when a Scanspec declares a name that the same
+// block already declares.
+type ErrRedeclared struct {
+	Pos  lexer.Position
+	Name string
+}
+
+func (e ErrRedeclared) Error() string {
+	return fmt.Sprintf("%d:%d: redeclared: %s", e.Pos.Line, e.Pos.Column, e.Name)
+}
+
 // ErrUndefinedFunction is returned when a Scanspec calls a function that does not exist.
 type ErrUndefinedFunction struct {
 	Pos  lexer.Position
