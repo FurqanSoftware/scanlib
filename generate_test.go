@@ -1,12 +1,17 @@
 package scanlib
 
 import (
+	"bytes"
+	"context"
 	"errors"
 	"flag"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"git.furqansoftware.net/toph/scanlib/ast"
 	"git.furqansoftware.net/toph/scanlib/eval"
@@ -24,6 +29,13 @@ type language struct {
 	key   string
 	ext   string
 	genFn func(*ast.Source) ([]byte, error)
+
+	// tool is the program that build needs, and build returns the command
+	// that runs the code in the file src, compiling it into dir first if
+	// the language needs that. build is nil for a language whose generated
+	// code the tests don't run.
+	tool  string
+	build func(t *testing.T, src, dir string) []string
 }
 
 var (
@@ -32,6 +44,8 @@ var (
 			key:   "c99",
 			ext:   ".c",
 			genFn: c99.Generate,
+			tool:  "gcc",
+			build: buildC99,
 		},
 		{
 			key:   "cpp14",
@@ -121,5 +135,115 @@ func TestGenerate(t *testing.T) {
 				})
 			}
 		})
+	}
+}
+
+// sanitizers returns the compiler flags that make a C program stop on a
+// memory error, undefined behaviour or a leak, or nil if gcc can't build with
+// them here.
+var sanitizers = sync.OnceValue(func() []string {
+	dir, err := os.MkdirTemp("", "scanlib")
+	if err != nil {
+		return nil
+	}
+	defer os.RemoveAll(dir)
+	src := filepath.Join(dir, "main.c")
+	err = os.WriteFile(src, []byte("int main() { return 0; }\n"), 0o644)
+	if err != nil {
+		return nil
+	}
+	flags := []string{"-fsanitize=address,undefined", "-fno-sanitize-recover=all"}
+	bin := filepath.Join(dir, "main")
+	err = exec.Command("gcc", append(flags, "-o", bin, src)...).Run()
+	if err != nil {
+		return nil
+	}
+	if exec.Command(bin).Run() != nil {
+		return nil
+	}
+	return flags
+})
+
+func buildC99(t *testing.T, src, dir string) []string {
+	bin := filepath.Join(dir, "main")
+	args := append([]string{"-std=c99", "-Wall"}, sanitizers()...)
+	args = append(args, "-o", bin, src, "-lm")
+	out, err := exec.Command("gcc", args...).CombinedOutput()
+	if err != nil {
+		t.Fatalf("gcc: %v\n%s", err, out)
+	}
+	return []string{bin}
+}
+
+// TestGeneratedCode builds the golden file of every spec and runs it against
+// each input that the spec accepts. The program must read the input and exit
+// cleanly. A language is skipped if its toolchain is not installed.
+func TestGeneratedCode(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds and runs generated code")
+	}
+	for _, l := range langs {
+		if l.build == nil {
+			continue
+		}
+		t.Run(l.key, func(t *testing.T) {
+			_, err := exec.LookPath(l.tool)
+			if err != nil {
+				t.Skipf("%s is not installed", l.tool)
+			}
+			goldens, err := filepath.Glob(filepath.Join("./testdata", "*", l.key+l.ext))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(goldens) == 0 {
+				t.Fatal("no golden files")
+			}
+			for _, golden := range goldens {
+				specdir := filepath.Dir(golden)
+				t.Run(filepath.Base(specdir), func(t *testing.T) {
+					t.Parallel()
+
+					cmd := l.build(t, golden, t.TempDir())
+
+					inputs, err := filepath.Glob(filepath.Join(specdir, "inputs", "*.in"))
+					if err != nil {
+						t.Fatal(err)
+					}
+					for _, input := range inputs {
+						_, err := os.Stat(strings.TrimSuffix(input, ".in") + ".err")
+						if err == nil {
+							continue
+						}
+						runGenerated(t, cmd, input)
+					}
+				})
+			}
+		})
+	}
+}
+
+// runGenerated runs cmd with the file input as its standard input, and fails
+// the test if it doesn't exit cleanly in time.
+func runGenerated(t *testing.T, cmd []string, input string) {
+	t.Helper()
+	in, err := os.Open(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer in.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	c := exec.CommandContext(ctx, cmd[0], cmd[1:]...)
+	c.Stdin = in
+	stderr := bytes.Buffer{}
+	c.Stderr = &stderr
+	err = c.Run()
+	if ctx.Err() != nil {
+		t.Errorf("%s: timed out", input)
+		return
+	}
+	if err != nil {
+		t.Errorf("%s: %v\n%s", input, err, stderr.Bytes())
 	}
 }
