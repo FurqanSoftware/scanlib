@@ -1,0 +1,16 @@
+var N, M int
+scan N, M
+check N >= 1, N <= 100, M >= 1, M <= 100
+eol
+var G [N][M]int
+for i := 0 ... N
+	for j := 0 ... M
+		scan G[i][j]
+		check G[i][j] >= 1, G[i][j] <= 1000
+	end
+	eol
+	check len(G[i]) == M, arrays.sorted(G[i]), arrays.distinct(G[i])
+	check math.sum(G[i]) <= 2000
+end
+check len(G) == N
+eof

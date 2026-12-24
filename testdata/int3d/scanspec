@@ -1,0 +1,16 @@
+var X, Y, Z int
+scan X, Y, Z
+check X >= 1, Y >= 1, Z >= 1, X * Y * Z <= 1000
+eol
+var C [X][Y][Z]int64
+for i := 0 ... X
+	for j := 0 ... Y
+		for k := 0 ... Z
+			scan C[i][j][k]
+		end
+		eol
+		check math.sum(C[i][j]) >= 0
+	end
+end
+check C[X-1][Y-1][Z-1] == C[0][0][0]
+eof

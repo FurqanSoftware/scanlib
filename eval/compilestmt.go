@@ -3,6 +3,7 @@ package eval
 import (
 	"errors"
 	"io"
+	"math"
 
 	"git.furqansoftware.net/toph/scanlib/ast"
 	"github.com/alecthomas/participle/v2/lexer"
@@ -137,31 +138,40 @@ func (c *compiler) varDecl(pos lexer.Position, n *ast.VarDecl) (stmt, error) {
 		return sequence(stmts), nil
 	}
 
-	at := spec.Type.TypeLit.ArrayType
-	if at.ElementType.TypeName == nil {
-		return nil, ErrUnsupportedType{Pos: pos}
-	}
-	t, ok := basicTypes[*at.ElementType.TypeName]
-	if !ok {
-		return nil, ErrUnsupportedType{Pos: pos}
-	}
-	length, err := c.expr(&at.ArrayLength)
-	if err != nil {
-		return nil, err
-	}
-	if !length.typ.isInteger() {
-		return nil, ErrInvalidArrayLength{Pos: at.ArrayLength.Pos}
-	}
-	length = convert(length, typInt64)
-	if length.constant && length.ci < 0 {
-		return nil, ErrInvalidArrayLength{Pos: at.ArrayLength.Pos}
-	}
-	for _, name := range spec.IdentList {
-		sym, err := c.scope.declare(pos, name, arrayOf(t))
+	var lengths []index
+	elem := &spec.Type
+	for elem.TypeLit != nil {
+		at := elem.TypeLit.ArrayType
+		if len(lengths) == maxDims {
+			return nil, ErrUnsupportedType{Pos: pos}
+		}
+		length, err := c.expr(&at.ArrayLength)
 		if err != nil {
 			return nil, err
 		}
-		stmts = append(stmts, allocate(sym, at.ArrayLength.Pos, length.i))
+		if !length.typ.isInteger() {
+			return nil, ErrInvalidArrayLength{Pos: at.ArrayLength.Pos}
+		}
+		length = convert(length, typInt64)
+		if length.constant && length.ci < 0 {
+			return nil, ErrInvalidArrayLength{Pos: at.ArrayLength.Pos}
+		}
+		lengths = append(lengths, index{pos: at.ArrayLength.Pos, expr: length.i})
+		elem = &at.ElementType
+	}
+	t, ok := basicTypes[*elem.TypeName]
+	if !ok {
+		return nil, ErrUnsupportedType{Pos: pos}
+	}
+	for range lengths {
+		t = arrayOf(t)
+	}
+	for _, name := range spec.IdentList {
+		sym, err := c.scope.declare(pos, name, t)
+		if err != nil {
+			return nil, err
+		}
+		stmts = append(stmts, allocate(sym, lengths))
 	}
 	return sequence(stmts), nil
 }
@@ -183,18 +193,43 @@ func zero(sym *symbol) stmt {
 }
 
 // allocate returns a statement that sets the array variable sym to a new
-// array of the given length. The length expression is at pos.
-func allocate(sym *symbol, pos lexer.Position, length intExpr) stmt {
+// array with a dimension for each of lengths. The statement panics with
+// ErrInvalidArrayLength if a length is negative, or if the array would have
+// more elements than an int can count.
+func allocate(sym *symbol, lengths []index) stmt {
 	slot := sym.slot
-	size := func(s *state) int {
-		n := length(s)
-		if n < 0 {
-			panic(ErrInvalidArrayLength{Pos: pos})
+	k := sym.typ.kind
+	size := func(s *state, length index) int {
+		n := length.expr(s)
+		if n < 0 || n > math.MaxInt {
+			panic(ErrInvalidArrayLength{Pos: length.pos})
 		}
 		return int(n)
 	}
-	k := sym.typ.kind
-	return func(s *state) { s.arrays[slot] = newArray(k, size(s), nil) }
+
+	if len(lengths) == 1 {
+		length := lengths[0]
+		return func(s *state) { s.arrays[slot] = newArray(k, size(s, length), nil) }
+	}
+	return func(s *state) {
+		dims := make([]int, len(lengths))
+		empty := false
+		for i, length := range lengths {
+			dims[i] = size(s, length)
+			empty = empty || dims[i] == 0
+		}
+		n := 0
+		if !empty {
+			n = 1
+			for i, d := range dims {
+				if n > math.MaxInt/d {
+					panic(ErrInvalidArrayLength{Pos: lengths[i].pos})
+				}
+				n *= d
+			}
+		}
+		s.arrays[slot] = newArray(k, n, dims)
+	}
 }
 
 // target is a compiled reference to something that holds a value: a variable
@@ -235,10 +270,12 @@ func (c *compiler) target(pos lexer.Position, n *ast.Reference) (target, error) 
 	}
 	slot := sym.slot
 
+	idx, err := c.indices(sym.typ, n.Indices)
+	if err != nil {
+		return target{}, err
+	}
+
 	if !sym.typ.isArray() {
-		if len(n.Indices) > 0 {
-			return target{}, ErrInvalidOperation{Pos: n.Indices[0].Pos}
-		}
 		t := target{typ: sym.typ}
 		switch sym.typ.storage() {
 		case storageInt:
@@ -253,25 +290,17 @@ func (c *compiler) target(pos lexer.Position, n *ast.Reference) (target, error) 
 		return t, nil
 	}
 
-	switch len(n.Indices) {
-	case 0:
-		return target{typ: sym.typ}, nil
-	case 1:
-	default:
-		return target{}, ErrInvalidOperation{Pos: n.Indices[1].Pos}
+	t := target{typ: sym.typ}
+	for range idx {
+		t.typ = t.typ.elem()
 	}
-	x := &n.Indices[0]
-	idx, err := c.expr(x)
-	if err != nil {
-		return target{}, err
+	if t.typ.isArray() {
+		return t, nil
 	}
-	if !idx.typ.isInteger() {
-		return target{}, ErrNonIntegerIndex{Pos: x.Pos}
-	}
-	i := convert(idx, typInt64).i
-	ipos := x.Pos
 
-	t := target{typ: sym.typ.elem()}
+	// The setters take an offset into the elements, which is the index
+	// itself for an array of one dimension.
+	i, ipos := idx[0].expr, idx[0].pos
 	switch sym.typ.kind {
 	case kindBool:
 		t.index = func(s *state) int { return checkIndex(ipos, i(s), len(s.arrays[slot].bools)) }
@@ -291,6 +320,9 @@ func (c *compiler) target(pos lexer.Position, n *ast.Reference) (target, error) 
 	case kindString:
 		t.index = func(s *state) int { return checkIndex(ipos, i(s), len(s.arrays[slot].strings)) }
 		t.setString = func(s *state, k int, v string) { s.arrays[slot].strings[k] = v }
+	}
+	if sym.typ.dims > 1 {
+		t.index = offset(slot, idx)
 	}
 	return t, nil
 }

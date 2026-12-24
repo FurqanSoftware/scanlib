@@ -61,6 +61,9 @@ var basicTypes = map[string]typ{
 	"string":  typString,
 }
 
+// maxDims is the most dimensions an array type can have.
+const maxDims = math.MaxUint8
+
 // arrayOf returns the type of an array with elements of type t, which has one
 // dimension more than t.
 func arrayOf(t typ) typ {

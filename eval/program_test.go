@@ -80,7 +80,19 @@ func TestCompileSpecErrors(t *testing.T) {
 		{"for scanln int", lines(`var N int`, `for scanln N`, `	eol`, `end`), "2:5: can't scan type"},
 		{"scan constant", lines(`scan true`), "1:1: invalid operation"},
 
-		{"nested array", lines(`var G [2][3]int`), "1:1: unsupported type"},
+		{"too many indices in read", lines(`var G [2][3]int`, `check G[0][0][0] == 0`), "2:15: invalid operation"},
+		{"too many indices in scan", lines(`var G [2][3]int`, `scan G[0][0][0]`), "2:14: invalid operation"},
+		{"too many indices on a 1D array", lines(`var A [3]int`, `check A[0][0] == 0`), "2:12: invalid operation"},
+		{"string second index", lines(`var G [2][3]int`, `check G[0]["x"] == 0`), "2:12: non-integer index"},
+		{"float second index in assignment", lines(`var G [2][3]int`, `G[0][0.5] = 1`), "2:6: non-integer index"},
+		{"scan row", lines(`var G [2][3]int`, `scan G[0]`), "2:1: can't scan type"},
+		{"assign to row", lines(`var G [2][3]int`, `G[0] = 1`), "2:1: invalid operation"},
+		{"compare row to element", lines(`var G [2][3]int`, `check G[0] == G[0][0]`), "2:12: invalid operation"},
+		{"2D array to a 1D parameter", lines(`var G [2][3]int`, `check math.sum(G) == 0`), "2:7: invalid argument"},
+		{"row of the wrong element type", lines(`var G [2][3]string`, `check math.sum(G[0]) == 0`), "2:7: invalid argument"},
+		{"float inner array length", lines(`var G [2][2.5]int`), "1:11: invalid array bound"},
+		{"negative inner array length", lines(`var G [2][0-1]int`), "1:11: invalid array bound"},
+		{"undefined inner array length", lines(`var G [2][M]int`), "1:11: undefined: M"},
 		{"float array length", lines(`var A [2.5]int`), "1:8: invalid array bound"},
 		{"string array length", lines(`var S string`, `var A [S]int`), "2:8: invalid array bound"},
 		{"negative array length", lines(`var A [0-1]int`), "1:8: invalid array bound"},
@@ -125,6 +137,93 @@ func TestProgram(t *testing.T) {
 			spec:  lines(`var N int`, `scan N`, `var A [N]int`, `check len(A) == 3`),
 			input: "2\n",
 			want:  "4:1~1:0: check error len(A)==3 (A=[]int{0, 0})",
+		},
+		{
+			name:  "2D array elements are read back where they were scanned",
+			spec:  lines(`var G [2][3]int`, `for i := 0 ... 2`, `	for j := 0 ... 3`, `		scan G[i][j]`, `	end`, `end`, `check G[0][0] == 1, G[0][2] == 3, G[1][0] == 4, G[1][2] == 6`),
+			input: "1 2 3 4 5 6\n",
+		},
+		{
+			name: "2D array elements start at zero and are assignable",
+			spec: lines(`var G [2][2]string`, `check G[1][1] == ""`, `G[1][0] = "x"`, `check G[1][0] == "x", G[0][1] == "", G[0][0] == "", G[1][1] == ""`),
+		},
+		{
+			name:  "len of a 2D array and of its rows",
+			spec:  lines(`var N, M int`, `scan N, M`, `var G [N][M]float64`, `check len(G) == 2, len(G[0]) == 5, len(G[N-1]) == M`),
+			input: "2 5\n",
+		},
+		{
+			name:  "rows are passed to functions",
+			spec:  lines(`var G [2][3]int`, `for i := 0 ... 2`, `	for j := 0 ... 3`, `		scan G[i][j]`, `	end`, `end`, `check math.sum(G[0]) == 6, math.sum(G[1]) == 12`, `check arrays.sorted(G[0]), arrays.sorted(G[1]) == false`),
+			input: "1 2 3 7 1 4\n",
+		},
+		{
+			name: "3D array",
+			spec: lines(`var C [2][3][4]int`, `for i := 0 ... 2`, `	for j := 0 ... 3`, `		for k := 0 ... 4`, `			C[i][j][k] = i * 100 + j * 10 + k`, `		end`, `	end`, `end`,
+				`check C[1][2][3] == 123, C[0][2][0] == 20, C[1][0][1] == 101`,
+				`check len(C) == 2, len(C[1]) == 3, len(C[1][2]) == 4, math.sum(C[1][2]) == 120 * 4 + 6`),
+		},
+		{
+			name: "arrays declared together don't share elements",
+			spec: lines(`var G, H [2][2]int`, `G[1][1] = 5`, `check H[1][1] == 0, G[1][1] == 5`),
+		},
+		{
+			name: "2D array is zeroed each time its declaration runs",
+			spec: lines(`for i := 0 ... 2`, `	var G [2][2]int`, `	check G[1][0] == 0`, `	G[1][0] = 9`, `end`),
+		},
+		{
+			name: "first index out of range",
+			spec: lines(`var G [2][3]int`, `check G[2][0] == 0`),
+			want: "2:9: invalid array index 2 (out of bounds for 2-element array)",
+		},
+		{
+			name: "second index out of range",
+			spec: lines(`var G [2][3]int`, `check G[1][3] == 0`),
+			want: "2:12: invalid array index 3 (out of bounds for 3-element array)",
+		},
+		{
+			name: "second index within the elements but outside its dimension",
+			spec: lines(`var G [3][2]int`, `G[0][2] = 1`),
+			want: "2:6: invalid array index 2 (out of bounds for 2-element array)",
+		},
+		{
+			name: "negative second index",
+			spec: lines(`var G [2][3]int`, `var j int`, `j = 0 - 1`, `check G[1][j] == 0`),
+			want: "4:12: invalid array index -1 (index must be non-negative)",
+		},
+		{
+			name: "row index out of range",
+			spec: lines(`var G [2][3]int`, `check len(G[2]) == 3`),
+			want: "2:13: invalid array index 2 (out of bounds for 2-element array)",
+		},
+		{
+			name:  "scan into an out-of-range element",
+			spec:  lines(`var G [2][3]int`, `scan G[0][3]`),
+			input: "1\n",
+			want:  "2:11: invalid array index 3 (out of bounds for 3-element array)",
+		},
+		{
+			name:  "negative inner length",
+			spec:  lines(`var M int`, `scan M`, `var G [2][M]int`),
+			input: "-1\n",
+			want:  "3:11: invalid array bound",
+		},
+		{
+			name:  "too many elements",
+			spec:  lines(`var M int64`, `scan M`, `var G [M][M][M]int`),
+			input: "3000000000\n",
+			want:  "3:14: invalid array bound",
+		},
+		{
+			name:  "empty dimension",
+			spec:  lines(`var M int`, `scan M`, `var G [3][M]int`, `check len(G) == 3, len(G[2]) == 0`, `check G[0][0] == 0`),
+			input: "0\n",
+			want:  "5:12: invalid array index 0 (out of bounds for 0-element array)",
+		},
+		{
+			name: "check error shows 2D arrays",
+			spec: lines(`var G [2][2]int`, `G[1][0] = 3`, `check len(G) == 3`),
+			want: "3:1~0:0: check error len(G)==3 (G=[][]int{[]int{0, 0}, []int{3, 0}})",
 		},
 		{
 			name: "check false",
@@ -342,6 +441,8 @@ func TestProgramValues(t *testing.T) {
 		`var N int`, `var M int64`, `var F float64`, `var G float32`, `var S string`, `var B bool`,
 		`scan N, M, F, G, S, B`,
 		`var A [N]int`, `var W [N]string`,
+		`var D [N][3]int`, `var C [2][1][N]string`, `var E [0][2]bool`, `var Z [2][0]float32`,
+		`D[1][2] = 5`, `D[0][1] = 4`, `C[1][0][1] = "x"`,
 		`for i := 0 ... N`,
 		`	var t int`,
 		`	scan A[i]`,
@@ -355,12 +456,17 @@ func TestProgramValues(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Scalars are pointers to their values, and arrays are slices. Names
+	// Scalars are pointers to their values, and arrays are slices, nested
+	// once per dimension. Names
 	// declared in inner blocks are not returned.
 	n, m, f, g, s, b := 2, int64(5000000000), 2.5, float32(0.1), "abc", true
 	want := map[string]any{
 		"N": &n, "M": &m, "F": &f, "G": &g, "S": &s, "B": &b,
 		"A": []int{7, 8}, "W": []string{"", ""},
+		"D": [][]int{{0, 4, 0}, {0, 0, 5}},
+		"C": [][][]string{{{"", ""}}, {{"", "x"}}},
+		"E": [][]bool{},
+		"Z": [][]float32{{}, {}},
 	}
 	got := map[string]any{}
 	for name, v := range values {

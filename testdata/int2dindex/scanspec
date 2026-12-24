@@ -1,0 +1,9 @@
+var N, M int
+scan N, M
+eol
+var G [N][M]int
+var r, c int
+scan r, c
+eol
+check G[r][c] == 0
+eof

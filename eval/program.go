@@ -62,7 +62,8 @@ func (p *program) evaluate(ctx context.Context, input *Input) (values Values, er
 }
 
 // symbolValue returns the value that sym has in s: the slice for an array,
-// and a pointer to a copy of the value for anything else.
+// nested once per dimension after the first, and a pointer to a copy of the
+// value for anything else.
 func symbolValue(sym *symbol, s *state) reflect.Value {
 	if sym.constant {
 		v := sym.value
@@ -71,20 +72,33 @@ func symbolValue(sym *symbol, s *state) reflect.Value {
 
 	if sym.typ.isArray() {
 		a := &s.arrays[sym.slot]
+		var elems reflect.Value
 		switch sym.typ.kind {
 		case kindBool:
-			return reflect.ValueOf(a.bools)
+			elems = reflect.ValueOf(a.bools)
 		case kindInt:
-			return reflect.ValueOf(a.ints)
+			elems = reflect.ValueOf(a.ints)
 		case kindInt64:
-			return reflect.ValueOf(a.int64s)
+			elems = reflect.ValueOf(a.int64s)
 		case kindFloat32:
-			return reflect.ValueOf(a.float32s)
+			elems = reflect.ValueOf(a.float32s)
 		case kindFloat64:
-			return reflect.ValueOf(a.float64s)
+			elems = reflect.ValueOf(a.float64s)
 		case kindString:
-			return reflect.ValueOf(a.strings)
+			elems = reflect.ValueOf(a.strings)
 		}
+		if sym.typ.dims == 1 {
+			return elems
+		}
+		if a.dims == nil {
+			// The declaration has not run.
+			t := elems.Type()
+			for range sym.typ.dims - 1 {
+				t = reflect.SliceOf(t)
+			}
+			return reflect.Zero(t)
+		}
+		return nest(elems, a.dims)
 	}
 
 	switch sym.typ.kind {
@@ -108,4 +122,27 @@ func symbolValue(sym *symbol, s *state) reflect.Value {
 		return reflect.ValueOf(&v)
 	}
 	panic("unreachable")
+}
+
+// nest returns the row-major elements of an array with the dimensions dims as
+// a slice of slices, one level per dimension. The innermost slices share
+// their elements with elems.
+func nest(elems reflect.Value, dims []int) reflect.Value {
+	if len(dims) == 1 {
+		return elems
+	}
+	size := 1
+	for _, d := range dims[1:] {
+		size *= d
+	}
+	t := elems.Type()
+	for range dims[2:] {
+		t = reflect.SliceOf(t)
+	}
+	rows := reflect.MakeSlice(reflect.SliceOf(t), dims[0], dims[0])
+	for i := range dims[0] {
+		lo, hi := i*size, (i+1)*size
+		rows.Index(i).Set(nest(elems.Slice3(lo, hi, hi), dims[1:]))
+	}
+	return rows
 }

@@ -292,32 +292,106 @@ func (c *compiler) variable(pos lexer.Position, n *ast.Variable) (operand, error
 		return operand{}, ErrUndefined{Pos: pos, Name: n.Ident}
 	}
 
-	var o operand
-	switch {
-	case sym.constant:
-		o = constBool(sym.value)
-	case sym.typ.isArray():
-		slot := sym.slot
-		o = operand{typ: sym.typ, a: func(s *state) *array { return &s.arrays[slot] }}
-	default:
-		o = scalar(sym)
+	idx, err := c.indices(sym.typ, n.Indices)
+	if err != nil {
+		return operand{}, err
 	}
 
-	for k := range n.Indices {
-		x := &n.Indices[k]
-		if !o.typ.isArray() {
-			return operand{}, ErrInvalidOperation{Pos: x.Pos}
-		}
-		idx, err := c.expr(x)
-		if err != nil {
-			return operand{}, err
-		}
-		if !idx.typ.isInteger() {
-			return operand{}, ErrNonIntegerIndex{Pos: x.Pos}
-		}
-		o = element(x.Pos, o, convert(idx, typInt64).i)
+	switch {
+	case sym.constant:
+		return constBool(sym.value), nil
+	case !sym.typ.isArray():
+		return scalar(sym), nil
+	}
+
+	slot := sym.slot
+	o := operand{typ: sym.typ, a: func(s *state) *array { return &s.arrays[slot] }}
+	switch {
+	case len(idx) == 0:
+		return o, nil
+	case sym.typ.dims == 1:
+		return element(idx[0].pos, o, idx[0].expr), nil
+	}
+
+	t := sym.typ
+	for range idx {
+		t = t.elem()
+	}
+	off := offset(slot, idx)
+	if t.isArray() {
+		k, n := t.kind, len(idx)
+		return operand{typ: t, a: func(s *state) *array { return s.arrays[slot].sub(k, n, off(s)) }}, nil
+	}
+
+	o = operand{typ: t}
+	switch t.kind {
+	case kindBool:
+		o.b = func(s *state) bool { return s.arrays[slot].bools[off(s)] }
+	case kindInt:
+		o.i = func(s *state) int64 { return int64(s.arrays[slot].ints[off(s)]) }
+	case kindInt64:
+		o.i = func(s *state) int64 { return s.arrays[slot].int64s[off(s)] }
+	case kindFloat32:
+		o.f = func(s *state) float64 { return float64(s.arrays[slot].float32s[off(s)]) }
+	case kindFloat64:
+		o.f = func(s *state) float64 { return s.arrays[slot].float64s[off(s)] }
+	case kindString:
+		o.s = func(s *state) string { return s.arrays[slot].strings[off(s)] }
 	}
 	return o, nil
+}
+
+// index is a compiled index expression and its position.
+type index struct {
+	pos  lexer.Position
+	expr intExpr
+}
+
+// indices compiles the index expressions xs, which apply to a value of type
+// t. It returns an error if there are more of them than t has dimensions, or
+// if one is not an integer.
+func (c *compiler) indices(t typ, xs []ast.Expr) ([]index, error) {
+	if len(xs) == 0 {
+		return nil, nil
+	}
+	idx := make([]index, 0, len(xs))
+	for k := range xs {
+		x := &xs[k]
+		if k >= int(t.dims) {
+			return nil, ErrInvalidOperation{Pos: x.Pos}
+		}
+		o, err := c.expr(x)
+		if err != nil {
+			return nil, err
+		}
+		if !o.typ.isInteger() {
+			return nil, ErrNonIntegerIndex{Pos: x.Pos}
+		}
+		idx = append(idx, index{pos: x.Pos, expr: convert(o, typInt64).i})
+	}
+	return idx, nil
+}
+
+// offset returns a closure that evaluates idx as the indices of the first
+// dimensions of the array in slot, which has more than one dimension, and
+// returns their row-major offset within those dimensions. The closure panics
+// with ErrInvalidIndex if an index is out of range for its dimension.
+func offset(slot int, idx []index) func(*state) int {
+	if len(idx) == 2 {
+		i, j := idx[0], idx[1]
+		return func(s *state) int {
+			dims := s.arrays[slot].dims
+			return checkIndex(i.pos, i.expr(s), dims[0])*dims[1] + checkIndex(j.pos, j.expr(s), dims[1])
+		}
+	}
+	return func(s *state) int {
+		dims := s.arrays[slot].dims
+		off := 0
+		for k, x := range idx {
+			off = off*dims[k] + checkIndex(x.pos, x.expr(s), dims[k])
+		}
+		return off
+	}
 }
 
 // scalar returns an operand that reads the non-array variable sym.

@@ -1,0 +1,1 @@
+12:3~3:4: check error math.sum(C[i][j])>=0 (i=0, j=1)

@@ -209,7 +209,7 @@ func overload(bs ...builtin) builtin {
 }
 
 // builtinLen compiles len, which returns the length of a string in bytes or
-// the number of elements in an array.
+// the length of the first dimension of an array.
 func builtinLen(pos lexer.Position, args []operand) (operand, error) {
 	if len(args) != 1 {
 		return operand{}, ErrInvalidArgument{Pos: pos}
@@ -225,6 +225,10 @@ func builtinLen(pos lexer.Position, args []operand) (operand, error) {
 
 	a := arg.a
 	o := operand{typ: typInt}
+	if arg.typ.dims > 1 {
+		o.i = func(s *state) int64 { return int64(a(s).dims[0]) }
+		return o, nil
+	}
 	switch arg.typ.kind {
 	case kindBool:
 		o.i = func(s *state) int64 { return int64(len(a(s).bools)) }

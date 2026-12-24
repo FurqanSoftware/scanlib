@@ -224,7 +224,7 @@ type RangeClause struct {
 
 type Variable struct {
 	Ident   string `parser:"@Ident"`
-	Indices []Expr `parser:"( '[' @@ ']' )?"`
+	Indices []Expr `parser:"( '[' @@ ']' )*"`
 }
 
 type CallExpr struct {
