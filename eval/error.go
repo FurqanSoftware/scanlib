@@ -38,10 +38,38 @@ func (e ErrUndefinedFunction) Error() string {
 	return fmt.Sprintf("%d:%d: undefined function: %s", e.Pos.Line, e.Pos.Column, e.Name)
 }
 
-type ErrCantScanType struct{}
+// ErrCantScanType is returned when a Scanspec scans into something other than
+// a variable or array element of a basic type. Pos is the position of the
+// statement, if known.
+type ErrCantScanType struct {
+	Pos lexer.Position
+}
 
 func (e ErrCantScanType) Error() string {
-	return "can't scan type"
+	if e.Pos.Line == 0 {
+		return "can't scan type"
+	}
+	return fmt.Sprintf("%d:%d: can't scan type", e.Pos.Line, e.Pos.Column)
+}
+
+// ErrUnsupportedType is returned when a Scanspec declares a variable of a type
+// that can't be evaluated, such as an array of arrays.
+type ErrUnsupportedType struct {
+	Pos lexer.Position
+}
+
+func (e ErrUnsupportedType) Error() string {
+	return fmt.Sprintf("%d:%d: unsupported type", e.Pos.Line, e.Pos.Column)
+}
+
+// ErrInvalidArrayLength is returned when the length of an array is not an
+// integer, or is negative.
+type ErrInvalidArrayLength struct {
+	Pos lexer.Position
+}
+
+func (e ErrInvalidArrayLength) Error() string {
+	return fmt.Sprintf("%d:%d: invalid array bound", e.Pos.Line, e.Pos.Column)
 }
 
 // ErrInvalidArgument is returned when a function is called with the wrong

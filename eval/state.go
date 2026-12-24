@@ -1,5 +1,7 @@
 package eval
 
+import "context"
+
 // array is the value of an array variable. The field matching the declared
 // element type holds the elements, and the other fields are nil.
 type array struct {
@@ -19,6 +21,13 @@ type state struct {
 	strings []string
 	bools   []bool
 	arrays  []array
+
+	input *Input
+
+	// ctx stops the evaluation when it is done. done is its Done channel,
+	// which is nil if the context can never be done.
+	ctx  context.Context
+	done <-chan struct{}
 }
 
 // newState returns a state with zeroed slots for the variables counted in l.

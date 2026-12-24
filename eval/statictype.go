@@ -47,6 +47,16 @@ var (
 	typUntypedFloat = typ{kind: kindUntypedFloat}
 )
 
+// basicTypes maps Scanspec type names to their static types.
+var basicTypes = map[string]typ{
+	"bool":    typBool,
+	"int":     typInt,
+	"int64":   typInt64,
+	"float32": typFloat32,
+	"float64": typFloat64,
+	"string":  typString,
+}
+
 // arrayOf returns the type of an array with elements of type t.
 func arrayOf(t typ) typ {
 	return typ{kind: t.kind, array: true}
