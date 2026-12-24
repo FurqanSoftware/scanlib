@@ -1,6 +1,10 @@
 package eval
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/alecthomas/participle/v2/lexer"
+)
 
 func TestGraphSimple(t *testing.T) {
 	tests := []struct {
@@ -17,10 +21,7 @@ func TestGraphSimple(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := graphSimple(tt.n, tt.u, tt.v)
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
+			got := graphSimple(tt.n, tt.u, tt.v)
 			if got != tt.want {
 				t.Errorf("got %v, want %v", got, tt.want)
 			}
@@ -42,10 +43,7 @@ func TestGraphConnected(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := graphConnected(tt.n, tt.u, tt.v)
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
+			got := graphConnected(tt.n, tt.u, tt.v)
 			if got != tt.want {
 				t.Errorf("got %v, want %v", got, tt.want)
 			}
@@ -66,10 +64,7 @@ func TestGraphAcyclic(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := graphAcyclic(tt.n, tt.u, tt.v)
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
+			got := graphAcyclic(tt.n, tt.u, tt.v)
 			if got != tt.want {
 				t.Errorf("got %v, want %v", got, tt.want)
 			}
@@ -91,10 +86,7 @@ func TestGraphTree(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := graphTree(tt.n, tt.u, tt.v)
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
+			got := graphTree(tt.n, tt.u, tt.v)
 			if got != tt.want {
 				t.Errorf("got %v, want %v", got, tt.want)
 			}
@@ -102,14 +94,71 @@ func TestGraphTree(t *testing.T) {
 	}
 }
 
-func TestGraphArgs_Invalid(t *testing.T) {
-	if _, err := graphSimple(3); err == nil {
-		t.Error("expected error for wrong arg count")
+func TestGraphBuiltins(t *testing.T) {
+	pos := lexer.Position{Filename: "test", Offset: 6, Line: 1, Column: 7}
+
+	// The graph has N nodes, with edge i joining U[i] and V[i].
+	compile := func(t *testing.T, src string, n int64, u, v []int) (*exprEnv, operand, error) {
+		env := newExprEnv(t)
+		usym := mustDeclare(t, env.scope, "U", arrayOf(typInt))
+		vsym := mustDeclare(t, env.scope, "V", arrayOf(typInt))
+		env.state = newState(env.scope.layout)
+		env.state.ints[env.scope.lookup("N").slot] = n
+		env.state.arrays[usym.slot].ints = u
+		env.state.arrays[vsym.slot].ints = v
+		o, err := env.compile(t, src)
+		return env, o, err
 	}
-	if _, err := graphSimple("3", []int{1}, []int{2}); err == nil {
-		t.Error("expected error for non-int n")
+
+	// A path on four nodes with a fifth, isolated node is simple and
+	// acyclic, but neither connected nor a tree. Closing the path into a
+	// cycle through the fifth node makes it connected and cyclic.
+	tests := []struct {
+		src  string
+		n    int64
+		u, v []int
+		want bool
+	}{
+		{`graphs.simple(N, U, V)`, 5, []int{1, 2, 3}, []int{2, 3, 4}, true},
+		{`graphs.acyclic(N, U, V)`, 5, []int{1, 2, 3}, []int{2, 3, 4}, true},
+		{`graphs.connected(N, U, V)`, 5, []int{1, 2, 3}, []int{2, 3, 4}, false},
+		{`graphs.tree(N, U, V)`, 5, []int{1, 2, 3}, []int{2, 3, 4}, false},
+		{`graphs.tree(N - 1, U, V)`, 5, []int{1, 2, 3}, []int{2, 3, 4}, true},
+		{`graphs.simple(N, U, V)`, 5, []int{1, 2, 3, 4, 5}, []int{2, 3, 4, 5, 1}, true},
+		{`graphs.acyclic(N, U, V)`, 5, []int{1, 2, 3, 4, 5}, []int{2, 3, 4, 5, 1}, false},
+		{`graphs.connected(N, U, V)`, 5, []int{1, 2, 3, 4, 5}, []int{2, 3, 4, 5, 1}, true},
+		{`graphs.tree(N, U, V)`, 5, []int{1, 2, 3, 4, 5}, []int{2, 3, 4, 5, 1}, false},
+		{`graphs.simple(N, U, V)`, 2, []int{1, 2}, []int{2, 1}, false},
 	}
-	if _, err := graphSimple(3, []int{1}, []int{2, 3}); err == nil {
-		t.Error("expected error for mismatched u/v lengths")
+	for _, tt := range tests {
+		env, o, err := compile(t, tt.src, tt.n, tt.u, tt.v)
+		if err != nil {
+			t.Errorf("%s: %v", tt.src, err)
+			continue
+		}
+		got, err := env.value(o)
+		if err != nil || o.typ != typBool || got != tt.want {
+			t.Errorf("%s with %d, %v, %v = %s %v, %v, want bool %v", tt.src, tt.n, tt.u, tt.v, o.typ, got, err, tt.want)
+		}
+	}
+
+	for _, name := range []string{"graphs.simple", "graphs.connected", "graphs.acyclic", "graphs.tree"} {
+		for _, args := range []string{``, `N`, `N, U`, `N, U, V, V`, `S, U, V`, `F, U, V`, `N, L, V`, `N, U, W`, `U, V, N`} {
+			src := name + "(" + args + ")"
+			_, _, err := compile(t, src, 3, nil, nil)
+			if err != (ErrInvalidArgument{Pos: pos}) {
+				t.Errorf("%s: err = %#v, want ErrInvalidArgument", src, err)
+			}
+		}
+
+		// Edge arrays of different lengths fail the evaluation.
+		env, o, err := compile(t, name+"(N, U, V)", 3, []int{1}, []int{2, 3})
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if _, err := env.value(o); err != (ErrInvalidArgument{Pos: pos}) {
+			t.Errorf("%s with uneven edges: err = %#v, want ErrInvalidArgument", name, err)
+		}
 	}
 }

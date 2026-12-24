@@ -69,6 +69,51 @@ func stringParam(o operand) (func(*state) string, bool) {
 	return o.s, true
 }
 
+// intsParam accepts an array of int.
+func intsParam(o operand) (func(*state) []int, bool) {
+	if o.typ != arrayOf(typInt) {
+		return nil, false
+	}
+	a := o.a
+	return func(s *state) []int { return a(s).ints }, true
+}
+
+// int64sParam accepts an array of int64.
+func int64sParam(o operand) (func(*state) []int64, bool) {
+	if o.typ != arrayOf(typInt64) {
+		return nil, false
+	}
+	a := o.a
+	return func(s *state) []int64 { return a(s).int64s }, true
+}
+
+// float32sParam accepts an array of float32.
+func float32sParam(o operand) (func(*state) []float32, bool) {
+	if o.typ != arrayOf(typFloat32) {
+		return nil, false
+	}
+	a := o.a
+	return func(s *state) []float32 { return a(s).float32s }, true
+}
+
+// float64sParam accepts an array of float64.
+func float64sParam(o operand) (func(*state) []float64, bool) {
+	if o.typ != arrayOf(typFloat64) {
+		return nil, false
+	}
+	a := o.a
+	return func(s *state) []float64 { return a(s).float64s }, true
+}
+
+// stringsParam accepts an array of string.
+func stringsParam(o operand) (func(*state) []string, bool) {
+	if o.typ != arrayOf(typString) {
+		return nil, false
+	}
+	a := o.a
+	return func(s *state) []string { return a(s).strings }, true
+}
+
 // result makes the operand for a call from the closure computing its value.
 type result[T any] func(func(*state) T) operand
 
@@ -122,6 +167,29 @@ func builtin2[A, B, R any](pa param[A], pb param[B], res result[R], fn func(A, B
 			return operand{}, ErrInvalidArgument{Pos: pos}
 		}
 		return res(func(s *state) R { return fn(a(s), b(s)) }), nil
+	}
+}
+
+// builtin3 returns the builtin for a function fn of three parameters. fn may
+// panic with an error.
+func builtin3[A, B, C, R any](pa param[A], pb param[B], pc param[C], res result[R], fn func(A, B, C) R) builtin {
+	return func(pos lexer.Position, args []operand) (operand, error) {
+		if len(args) != 3 {
+			return operand{}, ErrInvalidArgument{Pos: pos}
+		}
+		a, ok := pa(args[0])
+		if !ok {
+			return operand{}, ErrInvalidArgument{Pos: pos}
+		}
+		b, ok := pb(args[1])
+		if !ok {
+			return operand{}, ErrInvalidArgument{Pos: pos}
+		}
+		c, ok := pc(args[2])
+		if !ok {
+			return operand{}, ErrInvalidArgument{Pos: pos}
+		}
+		return res(func(s *state) R { return fn(a(s), b(s), c(s)) }), nil
 	}
 }
 
