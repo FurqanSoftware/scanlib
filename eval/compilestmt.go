@@ -430,6 +430,10 @@ func read[T any](pos lexer.Position, index func(*state) int, set func(*state, in
 			if err == io.EOF {
 				return ErrUnexpectedEOF{Pos: pos}
 			}
+			if e, ok := err.(ErrBadParse); ok {
+				e.Pos = pos
+				return e
+			}
 			return err
 		}
 		set(s, i, v)

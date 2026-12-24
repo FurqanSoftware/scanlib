@@ -264,7 +264,7 @@ func TestProgram(t *testing.T) {
 			name:  "for scan fails on a bad token",
 			spec:  lines(`var x int`, `for scan x`, `	var y int`, `end`),
 			input: "1 x",
-			want:  `0:0~1:2: parse error: want int, got "x"`,
+			want:  `2:5~1:2: parse error: want int, got "x"`,
 		},
 		{
 			name:  "for scanln reads lines",
@@ -286,7 +286,7 @@ func TestProgram(t *testing.T) {
 			name:  "int out of 32 bits",
 			spec:  lines(`var N int`, `scan N`),
 			input: "3000000000\n",
-			want:  `0:0~1:0: parse error: want int, got "3000000000"`,
+			want:  `2:1~1:0: parse error: want int, got "3000000000"`,
 		},
 		{
 			name:  "int64",
@@ -297,7 +297,7 @@ func TestProgram(t *testing.T) {
 			name:  "bad float",
 			spec:  lines(`var F float64`, `scan F`),
 			input: "x\n",
-			want:  `0:0~1:0: parse error: want float64, got "x"`,
+			want:  `2:1~1:0: parse error: want float64, got "x"`,
 		},
 		{
 			name:  "missing eol",

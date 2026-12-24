@@ -1,1 +1,1 @@
-0:0~2:1: parse error: want int, got "\n"
+7:2~2:1: parse error: want int, got "\n"
