@@ -58,6 +58,25 @@ func (e ErrInvalidOperation) Error() string {
 	return fmt.Sprintf("%d:%d: invalid operation", e.Pos.Line, e.Pos.Column)
 }
 
+// ErrDivisionByZero is returned when an integer is divided by zero.
+type ErrDivisionByZero struct {
+	Pos lexer.Position
+}
+
+func (e ErrDivisionByZero) Error() string {
+	return fmt.Sprintf("%d:%d: division by zero", e.Pos.Line, e.Pos.Column)
+}
+
+// ErrNegativeExponent is returned when an integer is raised to a negative
+// integer power.
+type ErrNegativeExponent struct {
+	Pos lexer.Position
+}
+
+func (e ErrNegativeExponent) Error() string {
+	return fmt.Sprintf("%d:%d: negative exponent", e.Pos.Line, e.Pos.Column)
+}
+
 type ErrNonIntegerIndex struct {
 	Pos lexer.Position
 }
