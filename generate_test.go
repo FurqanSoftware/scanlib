@@ -144,8 +144,8 @@ func TestGenerate(t *testing.T) {
 }
 
 // sanitizers returns the compiler flags that make a C or C++ program stop on
-// a memory error, undefined behaviour or a leak, or nil if gcc can't build
-// with them here.
+// a memory error, undefined behaviour or a leak, or nil if a program built
+// with them doesn't run reliably here.
 var sanitizers = sync.OnceValue(func() []string {
 	dir, err := os.MkdirTemp("", "scanlib")
 	if err != nil {
@@ -163,8 +163,13 @@ var sanitizers = sync.OnceValue(func() []string {
 	if err != nil {
 		return nil
 	}
-	if exec.Command(bin).Run() != nil {
-		return nil
+	// The sanitizer runtime fails to start under some address space
+	// layouts, at random from one run to the next, so one clean run doesn't
+	// show that it works.
+	for i := 0; i < 50; i++ {
+		if exec.Command(bin).Run() != nil {
+			return nil
+		}
 	}
 	return flags
 })
