@@ -49,12 +49,17 @@ int main() {
 ``` go
 package main
 
-import "fmt"
+import (
+	"bufio"
+	"fmt"
+	"os"
+)
 
 func main() {
-	var A, B int
-	fmt.Scan(&A, &B)
+	in := bufio.NewReader(os.Stdin)
 
+	var A, B int
+	fmt.Fscan(in, &A, &B)
 }
 ```
 
@@ -89,13 +94,14 @@ eof
 ``` cpp
 #include <iostream>
 #include <string>
+#include <vector>
 
 using namespace std;
 
 int main() {
 	int R, C;
 	cin >> R >> C;
-	string G[R];
+	vector<string> G(R);
 	for (int i = 0; i < R; ++i) {
 		cin >> G[i];
 	}
@@ -104,10 +110,31 @@ int main() {
 }
 ```
 
+``` go
+package main
+
+import (
+	"bufio"
+	"fmt"
+	"os"
+)
+
+func main() {
+	in := bufio.NewReader(os.Stdin)
+
+	var R, C int
+	fmt.Fscan(in, &R, &C)
+	G := make([]string, R)
+	for i := 0; i < R; i++ {
+		fmt.Fscan(in, &G[i])
+	}
+}
+```
+
 ``` py
 R, C = map(int, input().split())
 G = [""] * R
-for i in range(0, R):
+for i in range(R):
 	G[i] = input()
 ```
 
@@ -205,8 +232,6 @@ for i := 0 ... R
 	check arrays.sorted(M[i]), math.sum(M[i]) <= 1000
 end
 ```
-
-The code generators support arrays of one dimension only.
 
 #### Scan Statements
 
@@ -427,6 +452,34 @@ scanlib check scanspec
 
 Each file with an error is listed with the error, and the exit status is non-zero if there are any.
 
+Generate code that reads the input a Scanspec file describes, in `c99`, `cpp14`, `go1` or `py3`:
+
+```
+scanlib gen py3 scanspec
+```
+
+## Code Generation
+
+The generators write starter code for a solution: a program that reads the input the Scanspec describes into variables, and leaves the rest to the solver. Checks are not part of the generated code, and a Scanspec has to pass `scanlib check` for code to be generated from it.
+
+Not every language can read every Scanspec. `scanlib gen` fails with an error that says what is unsupported, and `Generate` returns an error wrapping `gen.ErrUnsupported`.
+
+| | C99 | C++14 | Go | Python 3 |
+| --- | --- | --- | --- | --- |
+| `int`, `int64`, `float32`, `float64` | Yes | Yes | Yes | Yes |
+| `string` | No | Yes | Yes | Yes |
+| Scanning a `bool` | No | No | Yes | Yes |
+| Arrays of any number of dimensions | Yes | Yes | Yes | Yes |
+| `scanln`, `for scanln` | No | Yes | Yes | Only if every read is of a whole line |
+| `for scan` | Yes | Yes | Yes | Yes |
+| `len`, `math.min`, `math.max`, `math.abs` | No | Yes | Yes | Yes |
+| `toInt64` | No | No | No | Yes |
+| Other functions, outside checks | No | No | No | No |
+
+Python code reads a line at a time, as in `A, B = map(int, input().split())`, where the reads of the Scanspec fall into whole lines. Otherwise it reads the whole input as a stream of tokens.
+
+A variable whose name is a reserved word in the target language is renamed with a trailing underscore.
+
 ## Library Usage
 
 The evaluator supports timeout and cancellation via Go's `context.Context`:
@@ -447,6 +500,15 @@ if err != nil {
 	return err
 }
 err = eval.Check(source)
+```
+
+To generate code from a Scanspec, call `Generate` of `gen/c99`, `gen/cpp14`, `gen/go1` or `gen/py3`:
+
+``` go
+code, err := py3.Generate(source)
+if errors.Is(err, gen.ErrUnsupported) {
+	// Python 3 can't read this Scanspec.
+}
 ```
 
 ## Editor Support
