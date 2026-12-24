@@ -1,0 +1,18 @@
+var N int
+var M int64
+var S string
+scan N, M, S
+check N >= 1, N <= 100, M >= 1
+eol
+var lo, hi int64
+lo = math.min(N, M)
+hi = math.max(M, 10)
+var d int
+d = math.abs(N - len(S))
+var A [math.max(N, len(S))]int
+for i := 0 ... math.min(N, len(S))
+	scan A[i]
+end
+eol
+check lo <= hi, d >= 0
+eof

@@ -7,6 +7,6 @@ int main() {
 	cin >> A >> B >> G;
 	int P, Q;
 	cin >> P >> Q;
-	
+
 	return 0;
 }

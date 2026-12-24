@@ -1,0 +1,15 @@
+var N int
+scan N
+check N >= 1, N <= 100
+eol
+var title string
+scanln title
+var L [N]string
+for i := 0 ... N
+	var k int
+	scan k
+	eol
+	scanln L[i]
+	check len(L[i]) == k
+end
+eof

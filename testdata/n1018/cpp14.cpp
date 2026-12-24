@@ -3,8 +3,8 @@
 using namespace std;
 
 int main() {
-	long long int N;
+	long long N;
 	cin >> N;
-	
+
 	return 0;
 }

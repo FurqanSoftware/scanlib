@@ -7,42 +7,125 @@ import (
 	"bytes"
 	"fmt"
 	"sort"
+	"strconv"
+	"strings"
 
 	"git.furqansoftware.net/toph/scanlib/ast"
+	"git.furqansoftware.net/toph/scanlib/eval"
 	"git.furqansoftware.net/toph/scanlib/gen"
 	"git.furqansoftware.net/toph/scanlib/gen/code"
+	"git.furqansoftware.net/toph/scanlib/gen/ir"
 )
 
-// Generator walks a Scanspec AST and emits C++14 source code.
-type Generator struct {
-	ctx *Context
+// types maps the kinds of Scanspec to their C++ types.
+var types = map[eval.Kind]string{
+	eval.Bool:    "bool",
+	eval.Int:     "int",
+	eval.Int64:   "long long",
+	eval.Float32: "float",
+	eval.Float64: "double",
+	eval.String:  "string",
 }
 
-// Generate generates C++14 source code from a Scanspec AST.
+// reserved holds the keywords of C++14 and the names from the standard
+// library that the generated code uses itself.
+var reserved = code.Reserved(
+	"alignas", "alignof", "and", "and_eq", "asm", "auto", "bitand", "bitor", "bool", "break", "case", "catch",
+	"char", "char16_t", "char32_t", "class", "compl", "const", "constexpr", "const_cast", "continue", "decltype",
+	"default", "delete", "do", "double", "dynamic_cast", "else", "enum", "explicit", "export", "extern", "false",
+	"float", "for", "friend", "goto", "if", "inline", "int", "long", "mutable", "namespace", "new", "noexcept",
+	"not", "not_eq", "nullptr", "operator", "or", "or_eq", "private", "protected", "public", "register",
+	"reinterpret_cast", "return", "short", "signed", "sizeof", "static", "static_assert", "static_cast", "struct",
+	"switch", "template", "this", "thread_local", "throw", "true", "try", "typedef", "typeid", "typename",
+	"union", "unsigned", "using", "virtual", "void", "volatile", "wchar_t", "while", "xor", "xor_eq",
+	"main", "std", "cin", "getline", "string", "vector", "min", "max", "abs", "pow", "ipow",
+	"numeric_limits", "streamsize",
+)
+
+// ipow is the definition of the function that the generated code calls for
+// an integer raised to an integer power.
+const ipow = `long long ipow(long long base, long long exp) {
+	long long result = 1;
+	for (; exp > 0; exp >>= 1) {
+		if (exp & 1) {
+			result *= base;
+		}
+		base *= base;
+	}
+	return result;
+}
+`
+
+type generator struct {
+	cw       *code.Writer
+	dialect  *code.Dialect
+	includes map[string]bool
+	ipow     bool
+
+	// lines reports that the program reads whole lines, so the rest of a
+	// line has to be skipped where the spec says it ends.
+	lines bool
+}
+
+// Generate generates C++14 source code that reads the input a Scanspec
+// describes. It returns an error wrapping [gen.ErrUnsupported] if the
+// Scanspec reads a bool or calls a function other than len, math.min,
+// math.max and math.abs, and the error of the Scanspec if it doesn't
+// type-check.
 func Generate(n *ast.Source) ([]byte, error) {
-	err := gen.CheckArrays(n)
+	p, err := ir.Lower(n)
 	if err != nil {
 		return nil, err
 	}
 
-	ctx := Context{
-		types:    map[string]string{},
-		includes: map[string]bool{},
+	g := generator{
 		cw:       code.NewWriter("\t"),
+		includes: map[string]bool{"iostream": true},
+		lines:    readsLines(p.Body),
 	}
-	ctx.includes["iostream"] = true
-
-	g := Generator{
-		ctx: &ctx,
+	g.dialect = &code.Dialect{
+		Name: reserved,
+		Int: func(v int64) string {
+			s := strconv.FormatInt(v, 10)
+			if v > 1<<31-1 {
+				s += "LL"
+			}
+			return s
+		},
+		Power: func(base, exp string, operands eval.Type) (string, error) {
+			if operands.Kind == eval.Float64 {
+				g.includes["cmath"] = true
+				return "pow(" + base + ", " + exp + ")", nil
+			}
+			g.ipow = true
+			return "ipow(" + base + ", " + exp + ")", nil
+		},
+		Funcs: map[string]func([]string, *ir.Call) (string, error){
+			"len": func(args []string, _ *ir.Call) (string, error) {
+				return "(int)" + args[0] + ".size()", nil
+			},
+			"math.min": g.minMax("min"),
+			"math.max": g.minMax("max"),
+			"math.abs": func(args []string, _ *ir.Call) (string, error) {
+				g.includes["cmath"] = true
+				g.includes["cstdlib"] = true
+				return "abs(" + args[0] + ")", nil
+			},
+		},
 	}
 
-	ctx.cw.Indent(1)
-	ast.Walk(&g, n)
-	ctx.cw.Indent(-1)
+	g.cw.Indent(1)
+	err = g.stmts(p.Body)
+	if err != nil {
+		return nil, err
+	}
+	g.cw.Println()
+	g.cw.Println("return 0;")
+	g.cw.Indent(-1)
 
 	r := bytes.Buffer{}
 	includes := []string{}
-	for k := range ctx.includes {
+	for k := range g.includes {
 		includes = append(includes, k)
 	}
 	sort.Strings(includes)
@@ -52,444 +135,265 @@ func Generate(n *ast.Source) ([]byte, error) {
 	r.WriteString("\n")
 	r.WriteString("using namespace std;\n")
 	r.WriteString("\n")
+	if g.ipow {
+		r.WriteString(ipow)
+		r.WriteString("\n")
+	}
 	r.WriteString("int main() {\n")
-	r.Write(ctx.cw.Bytes())
-	r.WriteString("\t\n")
-	r.WriteString("\treturn 0;\n")
+	r.Write(g.cw.Bytes())
 	r.WriteString("}\n")
 
 	return r.Bytes(), nil
 }
 
-func (g *Generator) Visit(n ast.Node) (w ast.Visitor) {
-	if n == nil {
-		return nil
+// readsLines reports whether body has a scanln statement or a for scanln
+// loop anywhere in it.
+func readsLines(body []ir.Stmt) bool {
+	for _, s := range body {
+		switch s := s.(type) {
+		case *ir.Scanln, *ir.ForScanln:
+			return true
+		case *ir.If:
+			for _, b := range s.Branches {
+				if readsLines(b.Body) {
+					return true
+				}
+			}
+		case *ir.ForRange:
+			if readsLines(s.Body) {
+				return true
+			}
+		case *ir.ForScan:
+			if readsLines(s.Body) {
+				return true
+			}
+		}
 	}
-
-	switch n := n.(type) {
-	case *ast.Source, *ast.Block, *ast.Statement:
-		return g
-
-	case *ast.CheckStmt, *ast.EOLStmt, *ast.EOFStmt:
-		return nil
-
-	case *ast.VarDecl:
-		g.varDecl(n)
-		return nil
-
-	case *ast.ScanStmt:
-		g.scanStmt(n, false)
-		return nil
-
-	case *ast.ScanlnStmt:
-		g.scanlnStmt(n, false)
-		return nil
-
-	case *ast.IfStmt:
-		g.ifStmt(n)
-		return nil
-
-	case *ast.ForStmt:
-		g.forStmt(n)
-		return nil
-
-	case *ast.AssignStmt:
-		g.assignStmt(n)
-		return nil
-	}
-
-	panic(fmt.Errorf("unreachable, with %T", n))
+	return false
 }
 
-func (g *Generator) varDecl(n *ast.VarDecl) error {
-	switch {
-	case n.VarSpec.Type.TypeName != nil:
-		t := ASTType[*n.VarSpec.Type.TypeName]
-		if t == "string" {
-			g.ctx.includes["string"] = true
-		}
-
-		g.ctx.cw.Printf("%s", t)
-		for i, x := range n.VarSpec.IdentList {
-			g.ctx.types[x] = t
-
-			if i > 0 {
-				g.ctx.cw.Printf(",")
+// minMax returns the writer of calls to the function name, which is min or
+// max. The template argument is spelled out when the arguments are not both
+// of the type of the result, since the compiler can't deduce it then.
+func (g *generator) minMax(name string) func([]string, *ir.Call) (string, error) {
+	return func(args []string, call *ir.Call) (string, error) {
+		g.includes["algorithm"] = true
+		f := name
+		for _, a := range call.Args {
+			if a.Type() != call.Typ {
+				f += "<" + types[call.Typ.Kind] + ">"
+				break
 			}
-			g.ctx.cw.Printf(" %s", x)
 		}
-		g.ctx.cw.Println(";")
-
-	case n.VarSpec.Type.TypeLit != nil:
-		t := ASTType[*n.VarSpec.Type.TypeLit.ArrayType.ElementType.TypeName]
-		if t == "string" {
-			g.ctx.includes["string"] = true
-		}
-
-		g.ctx.cw.Printf("%s", t)
-		for i, x := range n.VarSpec.IdentList {
-			g.ctx.types[x] = "array"
-			g.ctx.types[x+"[]"] = t
-
-			if i > 0 {
-				g.ctx.cw.Printf(",")
-			}
-			g.ctx.cw.Printf(" %s[", x)
-			err := genExpr(g.ctx, &n.VarSpec.Type.TypeLit.ArrayType.ArrayLength)
-			if err != nil {
-				return err
-			}
-			g.ctx.cw.Print("]")
-		}
-		g.ctx.cw.Println(";")
+		return f + "(" + strings.Join(args, ", ") + ")", nil
 	}
-	return nil
 }
 
-func (g *Generator) assignStmt(n *ast.AssignStmt) error {
-	g.ctx.cw.Printf("%s", n.Ref.Ident)
-	for _, i := range n.Ref.Indices {
-		g.ctx.cw.Print("[")
-		err := genExpr(g.ctx, &i)
+func (g *generator) stmts(body []ir.Stmt) error {
+	for i, s := range body {
+		var err error
+		switch s := s.(type) {
+		case *ir.Decl:
+			err = g.decl(s, ir.ScannedFirst(body, i))
+
+		case *ir.Scan:
+			var cin string
+			cin, err = g.cin(s.Targets)
+			g.cw.Println(cin + ";")
+
+		case *ir.Scanln:
+			for _, t := range s.Targets {
+				var call string
+				call, err = g.getline(t)
+				if err != nil {
+					break
+				}
+				g.cw.Println(call + ";")
+			}
+
+		case *ir.EOL:
+			if g.lines {
+				g.includes["limits"] = true
+				g.cw.Println(`cin.ignore(numeric_limits<streamsize>::max(), '\n');`)
+			}
+
+		case *ir.Assign:
+			err = g.assign(s)
+
+		case *ir.If:
+			err = g.ifStmt(s)
+
+		case *ir.ForRange:
+			err = g.forRange(s)
+
+		case *ir.ForScan:
+			var cin string
+			cin, err = g.cin(s.Targets)
+			if err == nil {
+				err = g.block("while ("+cin+") {", s.Body)
+				g.cw.Println("}")
+			}
+
+		case *ir.ForScanln:
+			calls := make([]string, len(s.Targets))
+			for i, t := range s.Targets {
+				calls[i], err = g.getline(t)
+				if err != nil {
+					break
+				}
+			}
+			if err == nil {
+				err = g.block("while ("+strings.Join(calls, " && ")+") {", s.Body)
+				g.cw.Println("}")
+			}
+		}
 		if err != nil {
 			return err
 		}
-		g.ctx.cw.Print("]")
-	}
-	g.ctx.cw.Print(" = ")
-	err := genExpr(g.ctx, &n.Value)
-	if err != nil {
-		return err
-	}
-	g.ctx.cw.Println(";")
-	return nil
-}
-
-func (g *Generator) scanStmt(n *ast.ScanStmt, asexpr bool) error {
-	g.ctx.cw.Print("cin")
-	for _, f := range n.RefList {
-		g.ctx.cw.Printf(" >> %s", f.Ident)
-		for _, i := range f.Indices {
-			g.ctx.cw.Print("[")
-			err := genExpr(g.ctx, &i)
-			if err != nil {
-				return err
-			}
-			g.ctx.cw.Print("]")
-		}
-	}
-	if !asexpr {
-		g.ctx.cw.Print(";")
-		g.ctx.cw.Println()
 	}
 	return nil
 }
 
-func (g *Generator) scanlnStmt(n *ast.ScanlnStmt, asexpr bool) error {
-	for i, f := range n.RefList {
-		if asexpr && i > 0 {
-			g.ctx.cw.Print(" && ")
-		}
-		g.ctx.cw.Printf("getline(cin, %s", f.Ident)
-		for _, i := range f.Indices {
-			g.ctx.cw.Print("[")
-			err := genExpr(g.ctx, &i)
-			if err != nil {
-				return err
-			}
-			g.ctx.cw.Print("]")
-		}
-		if !asexpr {
-			g.ctx.cw.Print(");")
-			g.ctx.cw.Println()
-		}
-	}
-	return nil
+// block writes head, then body indented. The caller closes the block.
+func (g *generator) block(head string, body []ir.Stmt) error {
+	g.cw.Println(head)
+	g.cw.Indent(1)
+	err := g.stmts(body)
+	g.cw.Indent(-1)
+	return err
 }
 
-func (g *Generator) ifStmt(n *ast.IfStmt) error {
-	for i, n := range n.Branches {
-		if i > 0 {
-			g.ctx.cw.Print(" else ")
+// decl writes the declaration s. The variables in scanned are left without
+// an initial value.
+func (g *generator) decl(s *ir.Decl, scanned map[string]bool) error {
+	t := types[s.Type.Kind]
+	if s.Type.Kind == eval.String {
+		g.includes["string"] = true
+	}
+
+	if s.Type.Dims == 0 {
+		zero := " = 0"
+		switch s.Type.Kind {
+		case eval.Bool:
+			zero = " = false"
+		case eval.String:
+			zero = ""
 		}
-		if n.Condition != nil {
-			g.ctx.cw.Print("if (")
-			err := genExpr(g.ctx, n.Condition)
-			if err != nil {
-				return err
+		vars := make([]string, len(s.Names))
+		for i, name := range s.Names {
+			vars[i] = g.dialect.VarName(name)
+			if !scanned[name] {
+				vars[i] += zero
 			}
-			g.ctx.cw.Print(") {")
+		}
+		g.cw.Println(t + " " + strings.Join(vars, ", ") + ";")
+		return nil
+	}
+
+	// A vector of n elements is vector<T>(n), and an array of more
+	// dimensions is a vector of that many copies of the array one dimension
+	// down.
+	g.includes["vector"] = true
+	init := ""
+	for i := len(s.Lengths) - 1; i >= 0; i-- {
+		l, err := g.dialect.Expr(s.Lengths[i])
+		if err != nil {
+			return err
+		}
+		if init == "" {
+			init = l
 		} else {
-			g.ctx.cw.Print("{")
+			init = l + ", " + t + "(" + init + ")"
 		}
-		g.ctx.cw.Println()
-		g.ctx.cw.Indent(1)
-		ast.Walk(g, &n.Block)
-		g.ctx.cw.Indent(-1)
-		g.ctx.cw.Print("}")
+		t = "vector<" + t + ">"
 	}
-	g.ctx.cw.Println()
+	vars := make([]string, len(s.Names))
+	for i, name := range s.Names {
+		vars[i] = g.dialect.VarName(name) + "(" + init + ")"
+	}
+	g.cw.Println(t + " " + strings.Join(vars, ", ") + ";")
 	return nil
 }
 
-func (g *Generator) forStmt(n *ast.ForStmt) error {
-	switch {
-	case n.Range != nil:
-		return g.forRangeStmt(n)
-	case n.Scan != nil:
-		return g.forScanStmt(n)
-	case n.Scanln != nil:
-		return g.forScanlnStmt(n)
+// cin returns the expression that reads targets from the input.
+func (g *generator) cin(targets []ir.Target) (string, error) {
+	s := "cin"
+	for _, t := range targets {
+		if t.Type.Kind == eval.Bool || t.Type.Dims > 0 {
+			return "", fmt.Errorf("%w: %s", gen.ErrUnsupportedType, t.Type)
+		}
+		ref, err := g.target(t)
+		if err != nil {
+			return "", err
+		}
+		s += " >> " + ref
 	}
-	panic("unreachable")
+	return s, nil
 }
 
-func (g *Generator) forRangeStmt(n *ast.ForStmt) error {
-	g.ctx.cw.Printf("for (int %s = ", n.Range.Index)
-	err := genExpr(g.ctx, &n.Range.Low)
+// getline returns the call that reads a line into t.
+func (g *generator) getline(t ir.Target) (string, error) {
+	ref, err := g.target(t)
+	if err != nil {
+		return "", err
+	}
+	g.includes["string"] = true
+	return "getline(cin, " + ref + ")", nil
+}
+
+func (g *generator) target(t ir.Target) (string, error) {
+	return g.dialect.Expr(&ir.Var{Name: t.Name, Indices: t.Indices, Typ: t.Type})
+}
+
+func (g *generator) assign(s *ir.Assign) error {
+	ref, err := g.target(s.Target)
 	if err != nil {
 		return err
 	}
-	g.ctx.cw.Printf("; %s < ", n.Range.Index)
-	err = genExpr(g.ctx, &n.Range.High)
+	v, err := g.dialect.Expr(s.Value)
 	if err != nil {
 		return err
 	}
-	g.ctx.cw.Print("; ++i) {")
-	g.ctx.cw.Println()
-	g.ctx.cw.Indent(1)
-	ast.Walk(g, &n.Block)
-	g.ctx.cw.Indent(-1)
-	g.ctx.cw.Print("}")
-	g.ctx.cw.Println()
+	g.cw.Println(ref + " = " + v + ";")
 	return nil
 }
 
-func (g *Generator) forScanStmt(n *ast.ForStmt) error {
-	g.ctx.cw.Print("while (")
-	g.scanStmt(n.Scan, true)
-	g.ctx.cw.Print(") {")
-	g.ctx.cw.Println()
-	g.ctx.cw.Indent(1)
-	ast.Walk(g, &n.Block)
-	g.ctx.cw.Indent(-1)
-	g.ctx.cw.Print("}")
-	g.ctx.cw.Println()
-	return nil
-}
-
-func (g *Generator) forScanlnStmt(n *ast.ForStmt) error {
-	g.ctx.cw.Print("while (")
-	g.scanlnStmt(n.Scanln, true)
-	g.ctx.cw.Print(") {")
-	g.ctx.cw.Println()
-	g.ctx.cw.Indent(1)
-	ast.Walk(g, &n.Block)
-	g.ctx.cw.Indent(-1)
-	g.ctx.cw.Print("}")
-	g.ctx.cw.Println()
-	return nil
-}
-
-func genExpr(ctx *Context, n *ast.Expr) error {
-	err := genLogicalOr(ctx, n.Left)
-	if err != nil {
-		return err
-	}
-	for _, c := range n.Right {
-		err := genOpLogicalOr(ctx, c)
-		if err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func genLogicalOr(ctx *Context, n *ast.LogicalOr) error {
-	err := genLogicalAnd(ctx, n.Left)
-	if err != nil {
-		return err
-	}
-	for _, c := range n.Right {
-		err := genOpLogicalAnd(ctx, c)
-		if err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func genOpLogicalOr(ctx *Context, n *ast.OpLogicalOr) error {
-	ctx.cw.Print("||")
-	return genLogicalOr(ctx, n.LogicalOr)
-}
-
-func genLogicalAnd(ctx *Context, n *ast.LogicalAnd) error {
-	err := genRelative(ctx, n.Left)
-	if err != nil {
-		return err
-	}
-	for _, c := range n.Right {
-		err := genOpRelative(ctx, c)
-		if err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func genOpLogicalAnd(ctx *Context, n *ast.OpLogicalAnd) error {
-	ctx.cw.Print("&&")
-	return genLogicalAnd(ctx, n.LogicalAnd)
-}
-
-func genRelative(ctx *Context, n *ast.Relative) error {
-	err := genAddition(ctx, n.Left)
-	if err != nil {
-		return err
-	}
-	for _, c := range n.Right {
-		err := genOpAddition(ctx, c)
-		if err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func genOpRelative(ctx *Context, n *ast.OpRelative) error {
-	ctx.cw.Print(string(n.Operator))
-	return genRelative(ctx, n.Relative)
-}
-
-func genAddition(ctx *Context, n *ast.Addition) error {
-	err := genMultiplication(ctx, n.Left)
-	if err != nil {
-		return err
-	}
-	for _, c := range n.Right {
-		err := genOpMultiplication(ctx, c)
-		if err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func genOpAddition(ctx *Context, n *ast.OpAddition) error {
-	ctx.cw.Print(string(n.Operator))
-	return genAddition(ctx, n.Addition)
-}
-
-func genMultiplication(ctx *Context, n *ast.Multiplication) error {
-	if n.Exponent != nil {
-		ctx.includes["cmath"] = true
-		ctx.cw.Print("pow(")
-		err := genUnary(ctx, n.Unary)
-		if err != nil {
-			return err
-		}
-		ctx.cw.Print(", ")
-		err = genPrimary(ctx, n.Exponent)
-		if err != nil {
-			return err
-		}
-		ctx.cw.Print(")")
-		return nil
-	}
-	return genUnary(ctx, n.Unary)
-}
-
-func genOpMultiplication(ctx *Context, n *ast.OpMultiplication) error {
-	ctx.cw.Print(string(n.Operator))
-	return genMultiplication(ctx, n.Factor)
-}
-
-func genUnary(ctx *Context, n *ast.Unary) error {
-	switch {
-	case n.Value != nil:
-		return genPrimary(ctx, n.Value)
-
-	case n.Negated != nil:
-		ctx.cw.Print("-")
-		return genPrimary(ctx, n.Negated)
-	}
-	panic("unreachable")
-}
-
-func genPrimary(ctx *Context, n *ast.Primary) error {
-	switch {
-	case n.ModuleCallExpr != nil:
-		return genModuleCallExpr(ctx, n.ModuleCallExpr)
-
-	case n.CallExpr != nil:
-		return fmt.Errorf("%w: %s", gen.ErrUnsupportedFunction, n.CallExpr.Ident)
-
-	case n.Variable != nil:
-		ctx.cw.Print(n.Variable.Ident)
-		for _, i := range n.Variable.Indices {
-			ctx.cw.Print("[")
-			err := genExpr(ctx, &i)
+func (g *generator) ifStmt(s *ir.If) error {
+	for i, b := range s.Branches {
+		head := "{"
+		if b.Cond != nil {
+			cond, err := g.dialect.Expr(b.Cond)
 			if err != nil {
 				return err
 			}
-			ctx.cw.Print("]")
+			head = "if (" + cond + ") {"
 		}
-		return nil
-
-	case n.BasicLit != nil:
-		return genBasicLit(ctx, n.BasicLit)
-
-	case n.SubExpr != nil:
-		return genExpr(ctx, n.SubExpr)
-	}
-	panic("unreachable")
-}
-
-func genBasicLit(ctx *Context, n *ast.BasicLit) error {
-	switch {
-	case n.FloatLit != nil:
-		ctx.cw.Printf("%f", *n.FloatLit)
-		return nil
-
-	case n.IntLit != nil:
-		ctx.cw.Printf("%d", *n.IntLit)
-		return nil
-
-	case n.StringLit != nil:
-		ctx.cw.Printf("%q", *n.StringLit)
-		return nil
-	}
-
-	panic("unreachable")
-}
-
-var moduleCallExprs = map[string]struct {
-	name    string
-	include string
-}{
-	"math.min": {"min", "algorithm"},
-	"math.max": {"max", "algorithm"},
-}
-
-func genModuleCallExpr(ctx *Context, n *ast.ModuleCallExpr) error {
-	key := n.Module + "." + n.Ident
-	info, ok := moduleCallExprs[key]
-	if !ok {
-		return fmt.Errorf("%w: %s", gen.ErrUnsupportedFunction, key)
-	}
-	if info.include != "" {
-		ctx.includes[info.include] = true
-	}
-	ctx.cw.Print(info.name + "(")
-	for i := range n.Args {
 		if i > 0 {
-			ctx.cw.Print(", ")
+			head = "} else " + head
 		}
-		if err := genExpr(ctx, &n.Args[i]); err != nil {
+		err := g.block(head, b.Body)
+		if err != nil {
 			return err
 		}
 	}
-	ctx.cw.Print(")")
+	g.cw.Println("}")
+	return nil
+}
+
+func (g *generator) forRange(s *ir.ForRange) error {
+	low, err := g.dialect.Expr(s.Low)
+	if err != nil {
+		return err
+	}
+	high, err := g.dialect.Expr(s.High)
+	if err != nil {
+		return err
+	}
+	index := g.dialect.VarName(s.Index)
+	err = g.block(fmt.Sprintf("for (int %s = %s; %s < %s; ++%s) {", index, low, index, high, index), s.Body)
+	if err != nil {
+		return err
+	}
+	g.cw.Println("}")
 	return nil
 }

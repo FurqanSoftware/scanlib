@@ -1,4 +1,5 @@
 #include <iostream>
+#include <vector>
 
 using namespace std;
 
@@ -8,11 +9,11 @@ int main() {
 	for (int i = 0; i < t; ++i) {
 		int n;
 		cin >> n;
-		int a[n];
-		for (int j = 0; j < n; ++i) {
+		vector<int> a(n);
+		for (int j = 0; j < n; ++j) {
 			cin >> a[j];
 		}
 	}
-	
+
 	return 0;
 }

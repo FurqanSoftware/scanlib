@@ -10,6 +10,6 @@ int main() {
 		string x;
 		cin >> x;
 	}
-	
+
 	return 0;
 }

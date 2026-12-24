@@ -6,9 +6,9 @@ int main() {
 	int T;
 	cin >> T;
 	for (int i = 0; i < T; ++i) {
-		long long int N;
+		long long N;
 		cin >> N;
 	}
-	
+
 	return 0;
 }

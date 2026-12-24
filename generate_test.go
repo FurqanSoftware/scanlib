@@ -51,6 +51,8 @@ var (
 			key:   "cpp14",
 			ext:   ".cpp",
 			genFn: cpp14.Generate,
+			tool:  "g++",
+			build: buildCPP14,
 		},
 		{
 			key:   "go1",
@@ -138,9 +140,9 @@ func TestGenerate(t *testing.T) {
 	}
 }
 
-// sanitizers returns the compiler flags that make a C program stop on a
-// memory error, undefined behaviour or a leak, or nil if gcc can't build with
-// them here.
+// sanitizers returns the compiler flags that make a C or C++ program stop on
+// a memory error, undefined behaviour or a leak, or nil if gcc can't build
+// with them here.
 var sanitizers = sync.OnceValue(func() []string {
 	dir, err := os.MkdirTemp("", "scanlib")
 	if err != nil {
@@ -165,12 +167,22 @@ var sanitizers = sync.OnceValue(func() []string {
 })
 
 func buildC99(t *testing.T, src, dir string) []string {
+	return buildGCC(t, "gcc", "-std=c99", src, dir)
+}
+
+func buildCPP14(t *testing.T, src, dir string) []string {
+	return buildGCC(t, "g++", "-std=c++14", src, dir)
+}
+
+// buildGCC compiles src into dir with the given compiler and standard, and
+// returns the command that runs the result.
+func buildGCC(t *testing.T, compiler, std, src, dir string) []string {
 	bin := filepath.Join(dir, "main")
-	args := append([]string{"-std=c99", "-Wall"}, sanitizers()...)
+	args := append([]string{std, "-Wall"}, sanitizers()...)
 	args = append(args, "-o", bin, src, "-lm")
-	out, err := exec.Command("gcc", args...).CombinedOutput()
+	out, err := exec.Command(compiler, args...).CombinedOutput()
 	if err != nil {
-		t.Fatalf("gcc: %v\n%s", err, out)
+		t.Fatalf("%s: %v\n%s", compiler, err, out)
 	}
 	return []string{bin}
 }

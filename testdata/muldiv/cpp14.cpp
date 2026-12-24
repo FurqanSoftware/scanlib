@@ -9,9 +9,9 @@ int main() {
 	double Af, Bf, Cf, Df;
 	cin >> Af >> Bf >> Cf >> Df;
 	string T;
-	if (A*B==0) {
+	if (A * B == 0) {
 		cin >> T;
 	}
-	
+
 	return 0;
 }

@@ -4,9 +4,9 @@ using namespace std;
 
 int main() {
 	int N;
-	long long int M;
+	long long M;
 	double F;
 	cin >> N >> M >> F;
-	
+
 	return 0;
 }

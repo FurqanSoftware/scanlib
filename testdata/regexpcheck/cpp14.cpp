@@ -8,6 +8,6 @@ int main() {
 	cin >> S;
 	string T;
 	cin >> T;
-	
+
 	return 0;
 }

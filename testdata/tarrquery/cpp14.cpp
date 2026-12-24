@@ -1,4 +1,5 @@
 #include <iostream>
+#include <vector>
 
 using namespace std;
 
@@ -8,20 +9,20 @@ int main() {
 	for (int i = 0; i < T; ++i) {
 		int n, q;
 		cin >> n >> q;
-		int A[n];
-		for (int j = 0; j < n; ++i) {
+		vector<int> A(n);
+		for (int j = 0; j < n; ++j) {
 			cin >> A[j];
 		}
-		for (int j = 0; j < q; ++i) {
-			int c, x, y, idx;
+		for (int j = 0; j < q; ++j) {
+			int c, x = 0, y = 0, idx = 0;
 			cin >> c;
-			if (c==1) {
+			if (c == 1) {
 				cin >> x >> y;
-			} else if (c==2) {
+			} else if (c == 2) {
 				cin >> idx;
 			}
 		}
 	}
-	
+
 	return 0;
 }

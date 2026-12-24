@@ -9,6 +9,6 @@ int main() {
 	string A, B;
 	getline(cin, A);
 	getline(cin, B);
-	
+
 	return 0;
 }
