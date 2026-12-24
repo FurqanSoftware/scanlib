@@ -4,16 +4,41 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"sort"
+	"strings"
 
 	"git.furqansoftware.net/toph/scanlib/ast"
 	"git.furqansoftware.net/toph/scanlib/eval"
+	"git.furqansoftware.net/toph/scanlib/gen/c99"
+	"git.furqansoftware.net/toph/scanlib/gen/cpp14"
+	"git.furqansoftware.net/toph/scanlib/gen/go1"
+	"git.furqansoftware.net/toph/scanlib/gen/py3"
 	"github.com/spf13/cobra"
 )
+
+// generators maps the name of each language to the function that generates
+// code in it.
+var generators = map[string]func(*ast.Source) ([]byte, error){
+	"c99":   c99.Generate,
+	"cpp14": cpp14.Generate,
+	"go1":   go1.Generate,
+	"py3":   py3.Generate,
+}
+
+// languages returns the names of the languages in generators, sorted.
+func languages() []string {
+	names := make([]string, 0, len(generators))
+	for name := range generators {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
+}
 
 func main() {
 	rootCmd := &cobra.Command{
 		Use:   "scanlib",
-		Short: "Validate input files against Scanspec files",
+		Short: "Validate input files against Scanspec files, and generate code that reads them",
 	}
 
 	evalCmd := &cobra.Command{
@@ -54,6 +79,20 @@ func main() {
 		SilenceUsage: true,
 	}
 	rootCmd.AddCommand(checkCmd)
+
+	genCmd := &cobra.Command{
+		Use:       "gen <language> <scanspec>",
+		Aliases:   []string{"generate"},
+		Short:     "Generate code that reads the input a Scanspec file describes",
+		Long:      "Generate code that reads the input a Scanspec file describes, in one of the languages " + strings.Join(languages(), ", ") + ".",
+		Args:      cobra.ExactArgs(2),
+		ValidArgs: languages(),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return genFile(cmd.OutOrStdout(), args[0], args[1])
+		},
+		SilenceUsage: true,
+	}
+	rootCmd.AddCommand(genCmd)
 
 	if err := rootCmd.Execute(); err != nil {
 		os.Exit(1)
@@ -99,4 +138,30 @@ func checkFiles(w io.Writer, paths []string) (failed int, err error) {
 		}
 	}
 	return failed, nil
+}
+
+// genFile writes to w the code in language that reads the input the Scanspec
+// file at path describes.
+func genFile(w io.Writer, language, path string) error {
+	generate, ok := generators[language]
+	if !ok {
+		return fmt.Errorf("unknown language %q (want one of %s)", language, strings.Join(languages(), ", "))
+	}
+
+	specsrc, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+
+	source, err := ast.ParseString(path, string(specsrc))
+	if err != nil {
+		return err
+	}
+
+	code, err := generate(source)
+	if err != nil {
+		return err
+	}
+	_, err = w.Write(code)
+	return err
 }

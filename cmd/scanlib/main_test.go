@@ -2,10 +2,13 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"git.furqansoftware.net/toph/scanlib/gen"
 )
 
 func TestEvalFile(t *testing.T) {
@@ -80,5 +83,55 @@ func TestCheckFiles(t *testing.T) {
 	}
 	if failed != 1 {
 		t.Errorf("failed = %d before the missing file, want 1", failed)
+	}
+}
+
+func TestGenFile(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, spec string) string {
+		t.Helper()
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte(spec), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+
+	good := write("good.scanspec", "var A, B int\nscan A, B\ncheck A > 0\neol\neof\n")
+	lines := write("lines.scanspec", "var S string\nscanln S\n")
+	undefined := write("undefined.scanspec", "var N int\nscan M\n")
+
+	var buf bytes.Buffer
+	if err := genFile(&buf, "py3", good); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := buf.String(), "A, B = map(int, input().split())\n"; got != want {
+		t.Errorf("py3: output = %q, want %q", got, want)
+	}
+
+	// Every language generates code for a spec they all support.
+	for _, language := range languages() {
+		buf.Reset()
+		if err := genFile(&buf, language, good); err != nil || buf.Len() == 0 {
+			t.Errorf("%s: err = %v, %d bytes written", language, err, buf.Len())
+		}
+	}
+
+	// Errors leave nothing written.
+	buf.Reset()
+	if err := genFile(&buf, "c99", lines); !errors.Is(err, gen.ErrUnsupported) {
+		t.Errorf("unsupported spec: err = %v, want gen.ErrUnsupported", err)
+	}
+	if err := genFile(&buf, "c99", undefined); err == nil || errors.Is(err, gen.ErrUnsupported) {
+		t.Errorf("spec with an error: err = %v, want the error of the spec", err)
+	}
+	if err := genFile(&buf, "cobol", good); err == nil || !strings.Contains(err.Error(), "c99, cpp14, go1, py3") {
+		t.Errorf("unknown language: err = %v, want one listing the languages", err)
+	}
+	if err := genFile(&buf, "py3", filepath.Join(dir, "missing.scanspec")); err == nil {
+		t.Error("missing spec: err = nil")
+	}
+	if buf.Len() != 0 {
+		t.Errorf("errors wrote %q", buf.String())
 	}
 }
