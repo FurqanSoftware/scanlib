@@ -1,7 +1,7 @@
 #include <stdio.h>
 
 int main() {
-	long long int N;
+	long long N;
 	scanf("%lld", &N);
 	
 	return 0;

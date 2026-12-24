@@ -1,0 +1,9 @@
+var a, b int
+var n int
+for scan a, b
+	check a >= 0, b >= 0
+	n = n + 1
+	eol
+end
+check n >= 1
+eof

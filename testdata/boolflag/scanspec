@@ -1,0 +1,22 @@
+var N int
+scan N
+eol
+var big, odd bool
+var M int64
+if N > 1000
+	big = true
+	var A [N]int
+	for i := 0 ... N
+		scan A[i]
+	end
+	eol
+else if N == 0 || N == 1
+	big = false
+else
+	scan M
+	check M >= 5000000000
+	odd = (M - 5000000000) / 2 * 2 != M - 5000000000
+	eol
+end
+check big == false || N > 1000
+eof

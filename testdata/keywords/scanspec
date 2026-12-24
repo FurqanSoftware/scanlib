@@ -1,0 +1,11 @@
+var long, class, func int
+scan long, class, func
+check long >= 1, long <= 10
+eol
+var main [long]int
+for lambda := 0 ... long
+	scan main[lambda]
+	class = class + main[lambda]
+end
+eol
+eof

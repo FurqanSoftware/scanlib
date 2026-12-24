@@ -2,7 +2,7 @@
 
 int main() {
 	int N;
-	long long int M;
+	long long M;
 	double F;
 	scanf("%d %lld %lf", &N, &M, &F);
 	

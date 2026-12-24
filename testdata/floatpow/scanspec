@@ -1,0 +1,10 @@
+var x float64
+var k int
+scan x, k
+check x > 0.0, k >= 0, k <= 10
+eol
+var y, z float64
+y = x ** k
+z = (x + 1) ** 0.5 / 2
+check y >= 0.0, z >= 0.0
+eof
