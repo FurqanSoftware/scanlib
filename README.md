@@ -366,14 +366,22 @@ go install git.furqansoftware.net/toph/scanlib/cmd/scanlib@latest
 Evaluate a Scanspec file against an input file:
 
 ```
-scanlib scanspec input.txt
+scanlib eval scanspec input.txt
 ```
 
 Or read input from stdin:
 
 ```
-echo "3 2" | scanlib scanspec
+echo "3 2" | scanlib eval scanspec
 ```
+
+Check Scanspec files for errors, such as undefined names and mismatched types, without evaluating them:
+
+```
+scanlib check scanspec
+```
+
+Each file with an error is listed with the error, and the exit status is non-zero if there are any.
 
 ## Library Usage
 
