@@ -1,14 +1,19 @@
 package main
 
-import "fmt"
+import (
+	"bufio"
+	"fmt"
+	"os"
+)
 
 func main() {
-	var long, class, func int
-	fmt.Scan(&long, &class, &func)
-	var main [long]int
-	for lambda := 0; lambda < long; i++ {
-		fmt.Scan(&main[lambda])
-		class = class+main[lambda]
+	in := bufio.NewReader(os.Stdin)
+
+	var long, class, func_ int
+	fmt.Fscan(in, &long, &class, &func_)
+	main_ := make([]int, long)
+	for lambda := 0; lambda < long; lambda++ {
+		fmt.Fscan(in, &main_[lambda])
+		class = class + main_[lambda]
 	}
-	
 }

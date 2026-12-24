@@ -58,6 +58,8 @@ var (
 			key:   "go1",
 			ext:   ".go",
 			genFn: go1.Generate,
+			tool:  "go",
+			build: buildGo1,
 		},
 		{
 			key:   "py3",
@@ -183,6 +185,15 @@ func buildGCC(t *testing.T, compiler, std, src, dir string) []string {
 	out, err := exec.Command(compiler, args...).CombinedOutput()
 	if err != nil {
 		t.Fatalf("%s: %v\n%s", compiler, err, out)
+	}
+	return []string{bin}
+}
+
+func buildGo1(t *testing.T, src, dir string) []string {
+	bin := filepath.Join(dir, "main")
+	out, err := exec.Command("go", "build", "-o", bin, src).CombinedOutput()
+	if err != nil {
+		t.Fatalf("go build: %v\n%s", err, out)
 	}
 	return []string{bin}
 }

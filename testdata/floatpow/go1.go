@@ -1,16 +1,21 @@
 package main
 
 import (
+	"bufio"
 	"fmt"
 	"math"
+	"os"
 )
 
 func main() {
+	in := bufio.NewReader(os.Stdin)
+
 	var x float64
 	var k int
-	fmt.Scan(&x, &k)
+	fmt.Fscan(in, &x, &k)
 	var y, z float64
-	y = math.Pow(float64(x), float64(k))
-	z = math.Pow(float64(x+1), float64(0.500000))/2
-	
+	_ = y
+	_ = z
+	y = math.Pow(x, float64(k))
+	z = math.Pow(x+1, 0.5) / 2
 }

@@ -1,9 +1,14 @@
 package main
 
-import "fmt"
+import (
+	"bufio"
+	"fmt"
+	"os"
+)
 
 func main() {
+	in := bufio.NewReader(os.Stdin)
+
 	var P float64
-	fmt.Scan(&P)
-	
+	fmt.Fscan(in, &P)
 }

@@ -1,23 +1,30 @@
 package main
 
-import "fmt"
+import (
+	"bufio"
+	"fmt"
+	"os"
+)
 
 func main() {
+	in := bufio.NewReader(os.Stdin)
+
 	var N int
-	fmt.Scan(&N)
+	fmt.Fscan(in, &N)
 	var big, odd bool
+	_ = big
+	_ = odd
 	var M int64
-	if N>1000 {
+	if N > 1000 {
 		big = true
-		var A [N]int
+		A := make([]int, N)
 		for i := 0; i < N; i++ {
-			fmt.Scan(&A[i])
+			fmt.Fscan(in, &A[i])
 		}
-	} else if N==0||N==1 {
+	} else if N == 0 || N == 1 {
 		big = false
 	} else {
-		fmt.Scan(&M)
-		odd = M-5000000000/2*2!=M-5000000000
+		fmt.Fscan(in, &M)
+		odd = (M-5000000000)/2*2 != M-5000000000
 	}
-	
 }

@@ -144,7 +144,8 @@ func TestExpr(t *testing.T) {
 		{pyLike, "N", `2 * N ** 2`, `2 * N ** 2`},
 		{pyLike, "N", `(2 * N) ** 2`, `(2 * N) ** 2`},
 		{pyLike, "N", `(N ** 2) ** 3`, `(N ** 2) ** 3`},
-		{pyLike, "N", `N ** (2 ** 3)`, `N ** 2 ** 3`},
+		{pyLike, "M", `N ** (M ** 3)`, `N ** M ** 3`},
+		{pyLike, "N", `N ** (2 ** 3)`, `N ** 8`},
 		{pyLike, "D", `N ** (-1.0)`, `N ** (-1.0)`},
 
 		// Operators and names.

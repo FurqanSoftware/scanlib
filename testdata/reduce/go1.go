@@ -1,15 +1,20 @@
 package main
 
-import "fmt"
+import (
+	"bufio"
+	"fmt"
+	"os"
+)
 
 func main() {
+	in := bufio.NewReader(os.Stdin)
+
 	var N int
-	fmt.Scan(&N)
+	fmt.Fscan(in, &N)
 	var s int
 	for i := 0; i < N; i++ {
 		var A int
-		fmt.Scan(&A)
-		s = s+A
+		fmt.Fscan(in, &A)
+		s = s + A
 	}
-	
 }

@@ -1,22 +1,24 @@
 package main
 
 import (
+	"bufio"
 	"fmt"
-	"io"
+	"os"
 )
 
 func main() {
+	in := bufio.NewReader(os.Stdin)
+
 	var cmd string
 	for {
-		if _, err := fmt.Scan(&cmd); err == io.EOF {
+		if _, err := fmt.Fscan(in, &cmd); err != nil {
 			break
 		}
 		var param int
-		if cmd=="PUSH"||cmd=="REPEAT" {
-			fmt.Scan(&param)
+		if cmd == "PUSH" || cmd == "REPEAT" {
+			fmt.Fscan(in, &param)
 		}
-		if cmd=="REPEAT" {
+		if cmd == "REPEAT" {
 		}
 	}
-	
 }

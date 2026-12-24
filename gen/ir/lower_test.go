@@ -164,6 +164,16 @@ func TestLowerExpr(t *testing.T) {
 		{"D", `F ** 2`, `(float64(F) ** 2)<float64>`},
 		{"D", `N ** 0.5`, `(float64(N) ** 0.5)<float64>`},
 		{"N", `2 * N ** 2`, `(2 * (N ** 2)<int>)<int>`},
+
+		// A power of integer literals is lowered to its value, unless it
+		// doesn't fit in an int64.
+		{"M", `10 ** 9`, `1000000000`},
+		{"M", `2 ** 62 + M`, `(4611686018427387904 + M)<int64>`},
+		{"N", `N * (2 ** 3) ** 2`, `(N * 64)<int>`},
+		{"M", `(2 ** 62) ** 2`, `(4611686018427387904 ** 2)<untyped int>`},
+		{"N", `0 ** 5 + 1 ** 100 + 7 ** 0`, `((0 + 1)<untyped int> + 1)<untyped int>`},
+		{"D", `2.0 ** 3`, `(2 ** 3)<untyped float>`},
+		{"D", `2 ** N`, `float64((2 ** N)<int>)`},
 		{"N", `-N ** 2`, `((-N) ** 2)<int>`},
 
 		{"N", `-N`, `(-N)`},

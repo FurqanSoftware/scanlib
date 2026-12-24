@@ -1,18 +1,20 @@
 package main
 
 import (
+	"bufio"
 	"fmt"
-	"io"
+	"os"
 )
 
 func main() {
+	in := bufio.NewReader(os.Stdin)
+
 	var a, b int
 	var n int
 	for {
-		if _, err := fmt.Scan(&a, &b); err == io.EOF {
+		if _, err := fmt.Fscan(in, &a, &b); err != nil {
 			break
 		}
-		n = n+1
+		n = n + 1
 	}
-	
 }

@@ -1,6 +1,8 @@
 package ir
 
 import (
+	"math"
+
 	"git.furqansoftware.net/toph/scanlib/ast"
 	"git.furqansoftware.net/toph/scanlib/eval"
 )
@@ -160,7 +162,36 @@ func (l *lowerer) multiplication(n *ast.Multiplication) Expr {
 	if n.Exponent == nil {
 		return x
 	}
-	return l.binary("**", x, l.primary(n.Exponent), n)
+	exp := l.primary(n.Exponent)
+	if v, ok := foldPower(x, exp); ok {
+		return &IntLit{Value: v}
+	}
+	return l.binary("**", x, exp, n)
+}
+
+// foldPower returns base raised to exp if both are integer literals and the
+// result fits in an int64. Few languages can write an integer power as a
+// constant, so a power of literals is lowered to its value.
+func foldPower(base, exp Expr) (int64, bool) {
+	b, ok := base.(*IntLit)
+	if !ok {
+		return 0, false
+	}
+	e, ok := exp.(*IntLit)
+	if !ok {
+		return 0, false
+	}
+	v := int64(1)
+	for range e.Value {
+		if b.Value != 0 && v > math.MaxInt64/b.Value {
+			return 0, false
+		}
+		v *= b.Value
+		if v == 0 || v == 1 {
+			break
+		}
+	}
+	return v, true
 }
 
 func (l *lowerer) unary(n *ast.Unary) Expr {
