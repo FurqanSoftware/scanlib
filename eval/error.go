@@ -44,10 +44,17 @@ func (e ErrCantScanType) Error() string {
 	return "can't scan type"
 }
 
-type ErrInvalidArgument struct{}
+// ErrInvalidArgument is returned when a function is called with the wrong
+// number or types of arguments. Pos is the position of the call, if known.
+type ErrInvalidArgument struct {
+	Pos lexer.Position
+}
 
 func (e ErrInvalidArgument) Error() string {
-	return "invalid argument"
+	if e.Pos.Line == 0 {
+		return "invalid argument"
+	}
+	return fmt.Sprintf("%d:%d: invalid argument", e.Pos.Line, e.Pos.Column)
 }
 
 type ErrInvalidOperation struct {

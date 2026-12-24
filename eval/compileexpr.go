@@ -262,10 +262,10 @@ func (c *compiler) primary(n *ast.Primary) (operand, error) {
 		}
 
 	case n.ModuleCallExpr != nil:
-		return operand{}, ErrUndefinedFunction{Pos: n.Pos, Name: n.ModuleCallExpr.Module + "." + n.ModuleCallExpr.Ident}
+		return c.call(n.Pos, n.ModuleCallExpr.Module+"."+n.ModuleCallExpr.Ident, n.ModuleCallExpr.Args)
 
 	case n.CallExpr != nil:
-		return operand{}, ErrUndefinedFunction{Pos: n.Pos, Name: n.CallExpr.Ident}
+		return c.call(n.Pos, n.CallExpr.Ident, n.CallExpr.Args)
 
 	case n.Variable != nil:
 		return c.variable(n.Pos, n.Variable)

@@ -315,9 +315,6 @@ func TestCompileExprErrors(t *testing.T) {
 		{`N > 0 && r > 0`, ErrUndefined{Pos: at(16), Name: "r"}},
 		{`A[r]`, ErrUndefined{Pos: at(9), Name: "r"}},
 
-		{`len(S)`, ErrUndefinedFunction{Pos: at(7), Name: "len"}},
-		{`strings.alpha(S)`, ErrUndefinedFunction{Pos: at(7), Name: "strings.alpha"}},
-
 		// Operators need matching operand types.
 		{`N + S`, ErrInvalidOperation{Pos: at(9)}},
 		{`S + S`, ErrInvalidOperation{Pos: at(9)}},
