@@ -184,13 +184,29 @@ var n int
 var e, f float64
 var a, b string
 var G [R]string
+var M [R][C]int
 ```
 
 A variable declared in the block of a `for` or `if` statement, and the index of a for range statement, exist only until the end of that block. A block can declare a name that an enclosing block already declares, which hides the outer variable inside the block. Declaring a name twice in the same block is an error.
 
 A variable starts at its zero value every time its declaration runs, so a variable declared in the body of a loop starts fresh on every iteration.
 
-The length of an array is any integer expression that is not negative. Arrays have one dimension.
+The length of an array is any integer expression that is not negative.
+
+An array can have more than one dimension, with a length for each. An element is read, scanned and assigned with one index per dimension, as in `M[i][j]`. With fewer indices the result is an array of the remaining dimensions: `M[i]` is row `i`, an array of `C` integers that can be passed to any function that takes an array.
+
+```
+var M [R][C]int
+for i := 0 ... R
+	for j := 0 ... C
+		scan M[i][j]
+	end
+	eol
+	check arrays.sorted(M[i]), math.sum(M[i]) <= 1000
+end
+```
+
+The code generators support arrays of one dimension only.
 
 #### Scan Statements
 
@@ -274,7 +290,7 @@ eof
 #### Built-in Functions
 
 ```
-len(a): Returns the length of array or string a.
+len(a): Returns the length of array or string a. For an array of more than one dimension, the length of the first.
 toInt64(s, b=10): Parses string s in base b and returns in int64.
 ```
 
@@ -421,7 +437,7 @@ defer cancel()
 values, err := eval.Evaluate(source, input, eval.WithContext(ctx))
 ```
 
-`Evaluate` returns the values of the variables declared at the top level of the Scanspec.
+`Evaluate` returns the values of the variables declared at the top level of the Scanspec. An array is a slice, nested once per dimension: `var M [R][C]int` is returned as a `[][]int`.
 
 To find the errors in a Scanspec without an input, such as when it is saved, use `Check`:
 
