@@ -12,6 +12,45 @@ import (
 	"git.furqansoftware.net/toph/scanlib/eval"
 )
 
+// TestCheck checks that a spec with an input that evaluates without error has
+// no error that eval.Check finds.
+func TestCheck(t *testing.T) {
+	fis, err := os.ReadDir("./testdata")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, fi := range fis {
+		ins, err := filepath.Glob(filepath.Join("./testdata", fi.Name(), "inputs", "*.in"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		valid := false
+		for _, in := range ins {
+			errstr, _ := os.ReadFile(strings.TrimSuffix(in, ".in") + ".err")
+			if len(errstr) == 0 {
+				valid = true
+			}
+		}
+		if !valid {
+			continue
+		}
+
+		t.Run(fi.Name(), func(t *testing.T) {
+			specsrc, err := os.ReadFile(filepath.Join("./testdata", fi.Name(), "scanspec"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			n, err := ast.ParseString("inputspec", string(specsrc))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := eval.Check(n); err != nil {
+				t.Errorf("Check: %v", err)
+			}
+		})
+	}
+}
+
 func TestEvaluate(t *testing.T) {
 	fis, err := os.ReadDir("./testdata")
 	if err != nil {

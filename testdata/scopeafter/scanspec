@@ -1,0 +1,10 @@
+var N int
+scan N
+eol
+for i := 0 ... N
+	var x int
+	scan x
+	eol
+end
+check x > 0
+eof

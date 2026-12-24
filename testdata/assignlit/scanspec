@@ -19,8 +19,5 @@ check s < 1000, t < 1000, f >= 0
 eol
 var X string
 scan X
-if X == "bad"
-    s = X
-end
 eol
 eof

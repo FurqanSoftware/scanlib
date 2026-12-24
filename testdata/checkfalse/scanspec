@@ -1,0 +1,11 @@
+var q int
+scan q
+if q == 1
+	check true
+else if q == 2
+	check true == false || q == 2
+else
+	check false
+end
+eol
+eof

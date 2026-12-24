@@ -1,0 +1,10 @@
+var N int
+var M int64
+var F float64
+scan N, M, F
+check N * 0.5 < 3, 0.5 * N < 3
+check N + M == M + N, N < M, M > N
+check N + F == F + N, N < F, F > N
+check 1 < 2.5, 2.5 > 1
+eol
+eof

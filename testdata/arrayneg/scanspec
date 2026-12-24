@@ -1,0 +1,6 @@
+var N int
+scan N
+eol
+var A [N]int
+check len(A) == N
+eof

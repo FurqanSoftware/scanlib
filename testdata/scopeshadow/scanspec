@@ -1,0 +1,11 @@
+var N, x int
+scan N, x
+eol
+for i := 0 ... N
+	var x string
+	scan x
+	check x == "a" || x == "b"
+	eol
+end
+check x == 7
+eof

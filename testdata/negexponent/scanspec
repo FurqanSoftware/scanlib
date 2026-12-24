@@ -1,0 +1,5 @@
+var A, B int
+scan A, B
+check A ** B >= 1, math.pow(A, B) >= 1
+eol
+eof

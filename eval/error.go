@@ -251,9 +251,3 @@ func ellipsize(b []byte, n int) string {
 	}
 	return string(r)
 }
-
-func catch(err error) {
-	if err != nil {
-		panic(err)
-	}
-}

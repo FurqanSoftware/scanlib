@@ -1,0 +1,11 @@
+var N int
+scan N
+eol
+var A [N]int
+for i := 0 ... N
+	scan A[i]
+	check i == 0 || A[i-1] <= A[i]
+	check i > 0 && A[i-1] <= A[i] || i == 0
+end
+eol
+eof

@@ -1,0 +1,8 @@
+var s int
+var X string
+scan X
+if X == "bad"
+	s = X
+end
+eol
+eof

@@ -1,13 +1,5 @@
 package eval
 
-func toBool(v interface{}) (bool, bool) {
-	switch v := v.(type) {
-	case bool:
-		return v, true
-	}
-	return false, false
-}
-
 func toInt(v interface{}) (int, bool) {
 	switch v := v.(type) {
 	case int:

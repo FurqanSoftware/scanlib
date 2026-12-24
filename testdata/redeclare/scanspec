@@ -1,0 +1,6 @@
+var N int
+scan N
+var N string
+scan N
+eol
+eof
