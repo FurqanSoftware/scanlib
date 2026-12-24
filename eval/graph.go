@@ -11,13 +11,6 @@ func init() {
 	}
 	for name, fn := range graphs {
 		builtins[name] = graphBuiltin(fn)
-		Functions[name] = func(args ...interface{}) (interface{}, error) {
-			n, u, v, err := graphArgs(args)
-			if err != nil {
-				return nil, err
-			}
-			return fn(n, u, v), nil
-		}
 	}
 }
 
@@ -34,29 +27,6 @@ func graphBuiltin(fn func(n int, u, v []int) bool) builtin {
 		})
 		return b(pos, args)
 	}
-}
-
-func graphArgs(args []interface{}) (n int, u, v []int, err error) {
-	if len(args) != 3 {
-		return 0, nil, nil, ErrInvalidArgument{}
-	}
-	var ok bool
-	n, ok = toInt(args[0])
-	if !ok {
-		return 0, nil, nil, ErrInvalidArgument{}
-	}
-	u, ok = args[1].([]int)
-	if !ok {
-		return 0, nil, nil, ErrInvalidArgument{}
-	}
-	v, ok = args[2].([]int)
-	if !ok {
-		return 0, nil, nil, ErrInvalidArgument{}
-	}
-	if len(u) != len(v) {
-		return 0, nil, nil, ErrInvalidArgument{}
-	}
-	return n, u, v, nil
 }
 
 // graphSimple returns true if the graph has no self-loops or duplicate edges.

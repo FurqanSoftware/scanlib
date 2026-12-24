@@ -13,10 +13,6 @@ func init() {
 	builtins["regexp.count"] = regexpBuiltin(false, intResult(typInt), func(re *regexp.Regexp, s string) int64 {
 		return int64(len(re.FindAllStringIndex(s, -1)))
 	})
-
-	Functions["regexp.match"] = regexpMatch
-	Functions["regexp.fullmatch"] = regexpFullmatch
-	Functions["regexp.count"] = regexpCount
 }
 
 type regexpCacheKey struct {
@@ -83,64 +79,4 @@ func regexpBuiltin[R any](full bool, res result[R], fn func(re *regexp.Regexp, s
 			return fn(re, str(s))
 		}), nil
 	}
-}
-
-// regexpMatch returns true if s matches the regular expression pattern.
-func regexpMatch(args ...interface{}) (interface{}, error) {
-	if len(args) != 2 {
-		return nil, ErrInvalidArgument{}
-	}
-	s, ok := toString(args[0])
-	if !ok {
-		return nil, ErrInvalidArgument{}
-	}
-	pattern, ok := toString(args[1])
-	if !ok {
-		return nil, ErrInvalidArgument{}
-	}
-	re, err := regexpCompile(pattern, false)
-	if err != nil {
-		return nil, err
-	}
-	return re.MatchString(s), nil
-}
-
-// regexpFullmatch returns true if the entire string s matches the pattern.
-func regexpFullmatch(args ...interface{}) (interface{}, error) {
-	if len(args) != 2 {
-		return nil, ErrInvalidArgument{}
-	}
-	s, ok := toString(args[0])
-	if !ok {
-		return nil, ErrInvalidArgument{}
-	}
-	pattern, ok := toString(args[1])
-	if !ok {
-		return nil, ErrInvalidArgument{}
-	}
-	re, err := regexpCompile(pattern, true)
-	if err != nil {
-		return nil, err
-	}
-	return re.MatchString(s), nil
-}
-
-// regexpCount returns the number of non-overlapping matches of pattern in s.
-func regexpCount(args ...interface{}) (interface{}, error) {
-	if len(args) != 2 {
-		return nil, ErrInvalidArgument{}
-	}
-	s, ok := toString(args[0])
-	if !ok {
-		return nil, ErrInvalidArgument{}
-	}
-	pattern, ok := toString(args[1])
-	if !ok {
-		return nil, ErrInvalidArgument{}
-	}
-	re, err := regexpCompile(pattern, false)
-	if err != nil {
-		return nil, err
-	}
-	return len(re.FindAllStringIndex(s, -1)), nil
 }

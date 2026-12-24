@@ -14,33 +14,9 @@ func init() {
 	}
 	for name, fn := range predicates {
 		builtins[name] = builtin1(stringParam, boolResult, fn)
-		Functions[name] = func(args ...interface{}) (interface{}, error) {
-			if len(args) != 1 {
-				return nil, ErrInvalidArgument{}
-			}
-			s, ok := toString(args[0])
-			if !ok {
-				return nil, ErrInvalidArgument{}
-			}
-			return fn(s), nil
-		}
 	}
 
 	builtins["strings.contains"] = builtin2(stringParam, stringParam, boolResult, stringsContains)
-	Functions["strings.contains"] = func(args ...interface{}) (interface{}, error) {
-		if len(args) != 2 {
-			return nil, ErrInvalidArgument{}
-		}
-		s, ok := toString(args[0])
-		if !ok {
-			return nil, ErrInvalidArgument{}
-		}
-		sub, ok := toString(args[1])
-		if !ok {
-			return nil, ErrInvalidArgument{}
-		}
-		return stringsContains(s, sub), nil
-	}
 }
 
 // stringsDistinct returns true if all characters in s are unique.

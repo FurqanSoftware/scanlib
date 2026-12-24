@@ -40,15 +40,12 @@ func (e ErrUndefinedFunction) Error() string {
 
 // ErrCantScanType is returned when a Scanspec scans into something other than
 // a variable or array element of a basic type. Pos is the position of the
-// statement, if known.
+// statement.
 type ErrCantScanType struct {
 	Pos lexer.Position
 }
 
 func (e ErrCantScanType) Error() string {
-	if e.Pos.Line == 0 {
-		return "can't scan type"
-	}
 	return fmt.Sprintf("%d:%d: can't scan type", e.Pos.Line, e.Pos.Column)
 }
 
@@ -73,15 +70,12 @@ func (e ErrInvalidArrayLength) Error() string {
 }
 
 // ErrInvalidArgument is returned when a function is called with the wrong
-// number or types of arguments. Pos is the position of the call, if known.
+// number or types of arguments. Pos is the position of the call.
 type ErrInvalidArgument struct {
 	Pos lexer.Position
 }
 
 func (e ErrInvalidArgument) Error() string {
-	if e.Pos.Line == 0 {
-		return "invalid argument"
-	}
 	return fmt.Sprintf("%d:%d: invalid argument", e.Pos.Line, e.Pos.Column)
 }
 

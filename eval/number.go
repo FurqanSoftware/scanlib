@@ -8,53 +8,6 @@ func init() {
 	builtins["numbers.lcm"] = builtin2(intParam, intParam, intResult(typInt), numberLCM)
 	builtins["numbers.coprime"] = builtin2(intParam, intParam, boolResult, numberCoprime)
 
-	Functions["numbers.prime"] = func(args ...interface{}) (interface{}, error) {
-		if len(args) != 1 {
-			return nil, ErrInvalidArgument{}
-		}
-		n, ok := toInt64(args[0])
-		if !ok {
-			return nil, ErrInvalidArgument{}
-		}
-		return numberPrime(n), nil
-	}
-	Functions["numbers.gcd"] = func(args ...interface{}) (interface{}, error) {
-		a, b, err := numberArgs(args)
-		if err != nil {
-			return nil, err
-		}
-		return int(numberGCD(a, b)), nil
-	}
-	Functions["numbers.lcm"] = func(args ...interface{}) (interface{}, error) {
-		a, b, err := numberArgs(args)
-		if err != nil {
-			return nil, err
-		}
-		return int(numberLCM(a, b)), nil
-	}
-	Functions["numbers.coprime"] = func(args ...interface{}) (interface{}, error) {
-		a, b, err := numberArgs(args)
-		if err != nil {
-			return nil, err
-		}
-		return numberCoprime(a, b), nil
-	}
-}
-
-// numberArgs returns the two integers in args.
-func numberArgs(args []interface{}) (a, b int64, err error) {
-	if len(args) != 2 {
-		return 0, 0, ErrInvalidArgument{}
-	}
-	a, ok := toInt64(args[0])
-	if !ok {
-		return 0, 0, ErrInvalidArgument{}
-	}
-	b, ok = toInt64(args[1])
-	if !ok {
-		return 0, 0, ErrInvalidArgument{}
-	}
-	return a, b, nil
 }
 
 // numberPrime returns true if n is a prime number.
