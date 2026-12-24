@@ -57,6 +57,9 @@ func TestEvaluate(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, fi := range fis {
+		if strings.HasPrefix(fi.Name(), ".") {
+			continue
+		}
 		t.Run(fi.Name(), func(t *testing.T) {
 			_, err := os.Stat(filepath.Join("./testdata", fi.Name(), "_skip"))
 			if err == nil {
