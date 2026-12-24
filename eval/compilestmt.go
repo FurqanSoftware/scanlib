@@ -193,20 +193,8 @@ func allocate(sym *symbol, pos lexer.Position, length intExpr) stmt {
 		}
 		return int(n)
 	}
-	switch sym.typ.kind {
-	case kindBool:
-		return func(s *state) { s.arrays[slot] = array{bools: make([]bool, size(s))} }
-	case kindInt:
-		return func(s *state) { s.arrays[slot] = array{ints: make([]int, size(s))} }
-	case kindInt64:
-		return func(s *state) { s.arrays[slot] = array{int64s: make([]int64, size(s))} }
-	case kindFloat32:
-		return func(s *state) { s.arrays[slot] = array{float32s: make([]float32, size(s))} }
-	case kindFloat64:
-		return func(s *state) { s.arrays[slot] = array{float64s: make([]float64, size(s))} }
-	default:
-		return func(s *state) { s.arrays[slot] = array{strings: make([]string, size(s))} }
-	}
+	k := sym.typ.kind
+	return func(s *state) { s.arrays[slot] = newArray(k, size(s), nil) }
 }
 
 // target is a compiled reference to something that holds a value: a variable
