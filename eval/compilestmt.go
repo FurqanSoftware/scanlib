@@ -135,6 +135,7 @@ func (c *compiler) varDecl(pos lexer.Position, n *ast.VarDecl) (stmt, error) {
 			}
 			stmts = append(stmts, zero(sym))
 		}
+		c.record(n, t)
 		return sequence(stmts), nil
 	}
 
@@ -173,6 +174,7 @@ func (c *compiler) varDecl(pos lexer.Position, n *ast.VarDecl) (stmt, error) {
 		}
 		stmts = append(stmts, allocate(sym, lengths))
 	}
+	c.record(n, t)
 	return sequence(stmts), nil
 }
 
@@ -274,6 +276,11 @@ func (c *compiler) target(pos lexer.Position, n *ast.Reference) (target, error) 
 	if err != nil {
 		return target{}, err
 	}
+	rt := sym.typ
+	for range idx {
+		rt = rt.elem()
+	}
+	c.record(n, rt)
 
 	if !sym.typ.isArray() {
 		t := target{typ: sym.typ}
@@ -604,6 +611,7 @@ func (c *compiler) forRange(pos lexer.Position, n *ast.ForStmt) (stmt, error) {
 	if err != nil {
 		return nil, err
 	}
+	c.record(n.Range, typInt)
 	slot := sym.slot
 	body, err := c.block(&n.Block)
 	if err != nil {

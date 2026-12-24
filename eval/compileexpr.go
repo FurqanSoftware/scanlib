@@ -125,6 +125,9 @@ func convert(o operand, t typ) operand {
 // in scope.
 type compiler struct {
 	scope *scope
+
+	// info collects the types of the nodes compiled, if it is not nil.
+	info *Info
 }
 
 func (c *compiler) expr(n *ast.Expr) (operand, error) {
@@ -142,7 +145,9 @@ func (c *compiler) expr(n *ast.Expr) (operand, error) {
 		}
 		lb, rb := l.b, r.b
 		l = operand{typ: typBool, b: func(s *state) bool { return lb(s) || rb(s) }}
+		c.recordOp(x, typBool, typBool)
 	}
+	c.record(n, l.typ)
 	return l, nil
 }
 
@@ -161,7 +166,9 @@ func (c *compiler) logicalOr(n *ast.LogicalOr) (operand, error) {
 		}
 		lb, rb := l.b, r.b
 		l = operand{typ: typBool, b: func(s *state) bool { return lb(s) && rb(s) }}
+		c.recordOp(x, typBool, typBool)
 	}
+	c.record(n, l.typ)
 	return l, nil
 }
 
@@ -175,11 +182,14 @@ func (c *compiler) logicalAnd(n *ast.LogicalAnd) (operand, error) {
 		if err != nil {
 			return operand{}, err
 		}
+		operands, _ := unify(l.typ, r.typ)
 		l, err = comparison(x.Pos, x.Operator, l, r)
 		if err != nil {
 			return operand{}, err
 		}
+		c.recordOp(x, l.typ, operands)
 	}
+	c.record(n, l.typ)
 	return l, nil
 }
 
@@ -197,7 +207,9 @@ func (c *compiler) relative(n *ast.Relative) (operand, error) {
 		if err != nil {
 			return operand{}, err
 		}
+		c.recordOp(x, l.typ, l.typ)
 	}
+	c.record(n, l.typ)
 	return l, nil
 }
 
@@ -215,7 +227,9 @@ func (c *compiler) addition(n *ast.Addition) (operand, error) {
 		if err != nil {
 			return operand{}, err
 		}
+		c.recordOp(x, l.typ, l.typ)
 	}
+	c.record(n, l.typ)
 	return l, nil
 }
 
@@ -225,16 +239,31 @@ func (c *compiler) multiplication(n *ast.Multiplication) (operand, error) {
 		return operand{}, err
 	}
 	if n.Exponent == nil {
+		c.record(n, v.typ)
 		return v, nil
 	}
 	exp, err := c.primary(n.Exponent)
 	if err != nil {
 		return operand{}, err
 	}
-	return power(n.Exponent.Pos, v, exp)
+	o, err := power(n.Exponent.Pos, v, exp)
+	if err != nil {
+		return operand{}, err
+	}
+	c.recordOp(n, o.typ, o.typ)
+	return o, nil
 }
 
 func (c *compiler) unary(n *ast.Unary) (operand, error) {
+	o, err := c.unaryOperand(n)
+	if err != nil {
+		return operand{}, err
+	}
+	c.record(n, o.typ)
+	return o, nil
+}
+
+func (c *compiler) unaryOperand(n *ast.Unary) (operand, error) {
 	if n.Negated == nil {
 		return c.primary(n.Value)
 	}
@@ -259,6 +288,15 @@ func (c *compiler) unary(n *ast.Unary) (operand, error) {
 }
 
 func (c *compiler) primary(n *ast.Primary) (operand, error) {
+	o, err := c.primaryOperand(n)
+	if err != nil {
+		return operand{}, err
+	}
+	c.record(n, o.typ)
+	return o, nil
+}
+
+func (c *compiler) primaryOperand(n *ast.Primary) (operand, error) {
 	switch {
 	case n.BasicLit != nil:
 		switch {
