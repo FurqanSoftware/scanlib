@@ -10,7 +10,7 @@ int main() {
 		scanf("%d", &A[i]);
 		s = s + A[i];
 	}
-	
+
 	free(A);
 	return 0;
 }

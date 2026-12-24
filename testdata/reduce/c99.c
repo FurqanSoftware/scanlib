@@ -9,6 +9,6 @@ int main() {
 		scanf("%d", &A);
 		s = s + A;
 	}
-	
+
 	return 0;
 }

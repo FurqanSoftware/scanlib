@@ -6,6 +6,6 @@ int main() {
 	if (A == -B) {
 	} else {
 	}
-	
+
 	return 0;
 }

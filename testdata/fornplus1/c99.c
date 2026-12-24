@@ -6,6 +6,6 @@ int main() {
 	for (int i = 1; i < cs + 1; ++i) {
 		scanf("%d", &n);
 	}
-	
+
 	return 0;
 }

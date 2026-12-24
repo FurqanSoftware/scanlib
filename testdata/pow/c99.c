@@ -17,7 +17,7 @@ int main() {
 			scanf("%d %d %d", &L, &R, &K);
 		}
 	}
-	
+
 	free(A);
 	return 0;
 }

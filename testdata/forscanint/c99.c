@@ -6,6 +6,6 @@ int main() {
 	while (scanf("%d %d", &a, &b) == 2) {
 		n = n + 1;
 	}
-	
+
 	return 0;
 }

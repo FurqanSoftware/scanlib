@@ -9,7 +9,7 @@ int main() {
 		scanf("%d", &main_[lambda]);
 		class = class + main_[lambda];
 	}
-	
+
 	free(main_);
 	return 0;
 }

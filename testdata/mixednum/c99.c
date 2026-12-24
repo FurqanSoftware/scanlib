@@ -5,6 +5,6 @@ int main() {
 	long long M;
 	double F;
 	scanf("%d %lld %lf", &N, &M, &F);
-	
+
 	return 0;
 }

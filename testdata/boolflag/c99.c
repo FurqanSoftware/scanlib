@@ -20,6 +20,6 @@ int main() {
 		scanf("%lld", &M);
 		odd = (M - 5000000000LL) / 2 * 2 != M - 5000000000LL;
 	}
-	
+
 	return 0;
 }

@@ -59,8 +59,12 @@ func (w *Writer) Printf(format string, a ...interface{}) {
 	w.c += n
 }
 
+// Println writes its arguments and ends the line. With no arguments at the
+// start of a line, it writes an empty line without indentation.
 func (w *Writer) Println(a ...interface{}) {
-	w.printIndent()
+	if len(a) > 0 {
+		w.printIndent()
+	}
 	fmt.Fprintln(w.buf, a...)
 	w.r++
 	w.c = 0

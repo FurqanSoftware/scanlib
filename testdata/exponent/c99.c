@@ -16,6 +16,6 @@ int main() {
 	scanf("%d %d", &A, &B);
 	int s = 0;
 	s = ipow(A, B);
-	
+
 	return 0;
 }

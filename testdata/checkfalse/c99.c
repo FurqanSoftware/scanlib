@@ -7,6 +7,6 @@ int main() {
 	} else if (q == 2) {
 	} else {
 	}
-	
+
 	return 0;
 }
