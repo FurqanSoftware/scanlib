@@ -1,10 +1,12 @@
-package eval
+package check
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"git.furqansoftware.net/toph/scanlib/ast"
+	"git.furqansoftware.net/toph/scanlib/eval"
 )
 
 func TestCheck(t *testing.T) {
@@ -38,12 +40,12 @@ func TestCheck(t *testing.T) {
 
 	// Errors keep their types, so callers can tell them apart.
 	var (
-		undefined   ErrUndefined
-		undefinedFn ErrUndefinedFunction
-		redeclared  ErrRedeclared
-		operation   ErrInvalidOperation
-		argument    ErrInvalidArgument
-		pattern     ErrInvalidPattern
+		undefined   eval.ErrUndefined
+		undefinedFn eval.ErrUndefinedFunction
+		redeclared  eval.ErrRedeclared
+		operation   eval.ErrInvalidOperation
+		argument    eval.ErrInvalidArgument
+		pattern     eval.ErrInvalidPattern
 	)
 	tests := []struct {
 		spec   string
@@ -70,4 +72,9 @@ func TestCheck(t *testing.T) {
 			t.Errorf("%q: err = %q, want %q", tt.spec, err, tt.want)
 		}
 	}
+}
+
+// lines joins l into the source of a spec, one statement per line.
+func lines(l ...string) string {
+	return strings.Join(l, "\n") + "\n"
 }

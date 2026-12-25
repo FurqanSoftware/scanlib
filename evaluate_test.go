@@ -9,11 +9,12 @@ import (
 	"testing"
 
 	"git.furqansoftware.net/toph/scanlib/ast"
+	"git.furqansoftware.net/toph/scanlib/check"
 	"git.furqansoftware.net/toph/scanlib/eval"
 )
 
 // TestCheck checks that a spec with an input that evaluates without error has
-// no error that eval.Check finds.
+// no error that check.Check finds.
 func TestCheck(t *testing.T) {
 	fis, err := os.ReadDir("./testdata")
 	if err != nil {
@@ -44,7 +45,7 @@ func TestCheck(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := eval.Check(n); err != nil {
+			if err := check.Check(n); err != nil {
 				t.Errorf("Check: %v", err)
 			}
 		})

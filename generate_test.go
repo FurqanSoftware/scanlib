@@ -16,7 +16,7 @@ import (
 	"time"
 
 	"git.furqansoftware.net/toph/scanlib/ast"
-	"git.furqansoftware.net/toph/scanlib/eval"
+	"git.furqansoftware.net/toph/scanlib/check"
 	"git.furqansoftware.net/toph/scanlib/gen"
 	"github.com/google/go-cmp/cmp"
 )
@@ -98,7 +98,7 @@ func TestGenerate(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if eval.Check(n) != nil {
+				if check.Check(n) != nil {
 					continue
 				}
 

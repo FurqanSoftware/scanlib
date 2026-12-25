@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"git.furqansoftware.net/toph/scanlib/ast"
+	"git.furqansoftware.net/toph/scanlib/check"
 	"git.furqansoftware.net/toph/scanlib/eval"
 	"git.furqansoftware.net/toph/scanlib/gen"
 	"github.com/spf13/cobra"
@@ -104,7 +105,7 @@ func checkFiles(w io.Writer, paths []string) (failed int, err error) {
 
 		source, err := ast.ParseString(path, string(specsrc))
 		if err == nil {
-			err = eval.Check(source)
+			err = check.Check(source)
 		}
 		if err != nil {
 			failed++

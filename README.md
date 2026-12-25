@@ -492,14 +492,14 @@ values, err := eval.Evaluate(source, input, eval.WithContext(ctx))
 
 `Evaluate` returns the values of the variables declared at the top level of the Scanspec. An array is a slice, nested once per dimension: `var M [R][C]int` is returned as a `[][]int`.
 
-To find the errors in a Scanspec without an input, such as when it is saved, use `Check`:
+To find the errors in a Scanspec without an input, such as when it is saved, use `check.Check`:
 
 ``` go
 source, err := ast.ParseString("scanspec", src)
 if err != nil {
 	return err
 }
-err = eval.Check(source)
+err = check.Check(source)
 ```
 
 To generate code from a Scanspec, call `gen.Generate` with one of `gen.Languages()`:

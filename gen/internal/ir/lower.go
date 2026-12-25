@@ -4,7 +4,7 @@ import (
 	"math"
 
 	"git.furqansoftware.net/toph/scanlib/ast"
-	"git.furqansoftware.net/toph/scanlib/eval"
+	"git.furqansoftware.net/toph/scanlib/check"
 	"git.furqansoftware.net/toph/scanlib/types"
 )
 
@@ -12,7 +12,7 @@ import (
 // input. Check and eof statements have no part in reading and are left out.
 // It returns the error of the Scanspec if it doesn't type-check.
 func Lower(source *ast.Source) (*Program, error) {
-	info, err := eval.Analyze(source)
+	info, err := check.Analyze(source)
 	if err != nil {
 		return nil, err
 	}

@@ -1,4 +1,4 @@
-package eval
+package check
 
 import (
 	"os"
@@ -219,25 +219,6 @@ func TestAnalyzeError(t *testing.T) {
 	info, err := Analyze(source)
 	if info != nil || err == nil || err.Error() != "2:9: invalid operation" {
 		t.Errorf("Analyze = %v, %v, want nil and an invalid operation at 2:9", info, err)
-	}
-}
-
-func TestTypeString(t *testing.T) {
-	tests := []struct {
-		t    types.Type
-		want string
-	}{
-		{types.Type{Kind: types.Int}, "int"},
-		{types.Type{Kind: types.Float32, Dims: 1}, "[]float32"},
-		{types.Type{Kind: types.String, Dims: 3}, "[][][]string"},
-		{types.Type{Kind: types.UntypedFloat}, "untyped float"},
-		{types.Type{}, "invalid"},
-		{types.Type{Kind: types.Kind(200)}, "invalid"},
-	}
-	for _, tt := range tests {
-		if got := tt.t.String(); got != tt.want {
-			t.Errorf("%#v: String() = %q, want %q", tt.t, got, tt.want)
-		}
 	}
 }
 

@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"git.furqansoftware.net/toph/scanlib/ast"
-	"git.furqansoftware.net/toph/scanlib/eval"
+	"git.furqansoftware.net/toph/scanlib/check"
 	"git.furqansoftware.net/toph/scanlib/types"
 )
 
@@ -361,7 +361,7 @@ func TestLowerTestdata(t *testing.T) {
 			t.Fatal(err)
 		}
 		p, err := Lower(source)
-		if cerr := eval.Check(source); cerr != nil {
+		if cerr := check.Check(source); cerr != nil {
 			if err == nil || err.Error() != cerr.Error() {
 				t.Errorf("%s: err = %v, want %v", path, err, cerr)
 			}

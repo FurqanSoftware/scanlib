@@ -2,22 +2,20 @@ package eval
 
 import (
 	"git.furqansoftware.net/toph/scanlib/ast"
+	"git.furqansoftware.net/toph/scanlib/internal/analysis"
 	"git.furqansoftware.net/toph/scanlib/types"
 )
 
-// Analyze type-checks a Scanspec AST as Check does, and returns the types of
-// its expressions and variables.
-func Analyze(source *ast.Source) (*types.Info, error) {
-	info := &types.Info{
-		Types:    map[ast.Node]types.Type{},
-		Operands: map[ast.Node]types.Type{},
-	}
+func init() {
+	analysis.Analyze = analyze
+}
+
+// analyze type-checks source by compiling it, and returns the first error in
+// it. It records the types of the nodes compiled in info, if info is not nil.
+func analyze(source *ast.Source, info *types.Info) error {
 	c := compiler{scope: newScope(), info: info}
 	_, err := c.block(&source.Block)
-	if err != nil {
-		return nil, err
-	}
-	return info, nil
+	return err
 }
 
 // record notes t as the type of n, if the compiler is collecting types.
