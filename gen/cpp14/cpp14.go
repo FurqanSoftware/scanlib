@@ -12,8 +12,8 @@ import (
 
 	"git.furqansoftware.net/toph/scanlib/ast"
 	"git.furqansoftware.net/toph/scanlib/eval"
-	"git.furqansoftware.net/toph/scanlib/gen"
 	"git.furqansoftware.net/toph/scanlib/gen/internal/code"
+	"git.furqansoftware.net/toph/scanlib/gen/internal/errs"
 	"git.furqansoftware.net/toph/scanlib/gen/internal/ir"
 )
 
@@ -68,7 +68,7 @@ type generator struct {
 }
 
 // Generate generates C++14 source code that reads the input a Scanspec
-// describes. It returns an error wrapping [gen.ErrUnsupported] if the
+// describes. It returns an error wrapping gen.ErrUnsupported if the
 // Scanspec reads a bool or calls a function other than len, math.min,
 // math.max and math.abs, and the error of the Scanspec if it doesn't
 // type-check.
@@ -320,7 +320,7 @@ func (g *generator) cin(targets []ir.Target) (string, error) {
 	s := "cin"
 	for _, t := range targets {
 		if t.Type.Kind == eval.Bool || t.Type.Dims > 0 {
-			return "", fmt.Errorf("%w: %s", gen.ErrUnsupportedType, t.Type)
+			return "", fmt.Errorf("%w: %s", errs.ErrUnsupportedType, t.Type)
 		}
 		ref, err := g.target(t)
 		if err != nil {

@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"git.furqansoftware.net/toph/scanlib/eval"
-	"git.furqansoftware.net/toph/scanlib/gen"
+	"git.furqansoftware.net/toph/scanlib/gen/internal/errs"
 	"git.furqansoftware.net/toph/scanlib/gen/internal/ir"
 )
 
@@ -60,7 +60,7 @@ const (
 )
 
 // Expr writes x in the dialect, with parentheses only where the grouping of x
-// needs them. It returns an error wrapping gen.ErrUnsupported if x uses
+// needs them. It returns an error wrapping errs.ErrUnsupported if x uses
 // something the dialect has no way to write.
 func (d *Dialect) Expr(x ir.Expr) (string, error) {
 	s, _, err := d.expr(x)
@@ -143,7 +143,7 @@ func (d *Dialect) expr(x ir.Expr) (string, int, error) {
 	case *ir.Call:
 		f, ok := d.Funcs[x.Func]
 		if !ok {
-			return "", 0, fmt.Errorf("%w: %s", gen.ErrUnsupportedFunction, x.Func)
+			return "", 0, fmt.Errorf("%w: %s", errs.ErrUnsupportedFunction, x.Func)
 		}
 		args := make([]string, len(x.Args))
 		for i, a := range x.Args {
@@ -208,7 +208,7 @@ func (d *Dialect) binary(x *ir.Binary) (string, int, error) {
 
 func (d *Dialect) power(x *ir.Binary) (string, int, error) {
 	if d.Power == nil {
-		return "", 0, fmt.Errorf("%w operator: **", gen.ErrUnsupported)
+		return "", 0, fmt.Errorf("%w operator: **", errs.ErrUnsupported)
 	}
 	base, err := d.Expr(x.L)
 	if err != nil {

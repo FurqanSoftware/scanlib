@@ -110,7 +110,7 @@ func TestGenFile(t *testing.T) {
 	}
 
 	// Every language generates code for a spec they all support.
-	for _, language := range languages() {
+	for _, language := range gen.Languages() {
 		buf.Reset()
 		if err := genFile(&buf, language, good); err != nil || buf.Len() == 0 {
 			t.Errorf("%s: err = %v, %d bytes written", language, err, buf.Len())
@@ -125,7 +125,7 @@ func TestGenFile(t *testing.T) {
 	if err := genFile(&buf, "c99", undefined); err == nil || errors.Is(err, gen.ErrUnsupported) {
 		t.Errorf("spec with an error: err = %v, want the error of the spec", err)
 	}
-	if err := genFile(&buf, "cobol", good); err == nil || !strings.Contains(err.Error(), "c99, cpp14, go1, py3") {
+	if err := genFile(&buf, "cobol", good); !errors.Is(err, gen.ErrUnknownLanguage) || !strings.Contains(err.Error(), "c99, cpp14, go1, py3") {
 		t.Errorf("unknown language: err = %v, want one listing the languages", err)
 	}
 	if err := genFile(&buf, "py3", filepath.Join(dir, "missing.scanspec")); err == nil {

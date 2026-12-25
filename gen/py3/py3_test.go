@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"git.furqansoftware.net/toph/scanlib/ast"
-	"git.furqansoftware.net/toph/scanlib/gen"
+	"git.furqansoftware.net/toph/scanlib/gen/internal/errs"
 )
 
 func generate(t *testing.T, l ...string) ([]byte, error) {
@@ -198,15 +198,15 @@ func TestGenerateUnsupported(t *testing.T) {
 	}
 	for _, tt := range tests {
 		code, err := generate(t, tt.spec...)
-		if code != nil || !errors.Is(err, gen.ErrUnsupported) || err.Error() != tt.want {
-			t.Errorf("%s: got %q, %v, want %q wrapping gen.ErrUnsupported", tt.name, code, err, tt.want)
+		if code != nil || !errors.Is(err, errs.ErrUnsupported) || err.Error() != tt.want {
+			t.Errorf("%s: got %q, %v, want %q wrapping errs.ErrUnsupported", tt.name, code, err, tt.want)
 		}
 	}
 }
 
 func TestGenerateSpecError(t *testing.T) {
 	code, err := generate(t, `var N int`, `scan M`)
-	if code != nil || err == nil || errors.Is(err, gen.ErrUnsupported) {
+	if code != nil || err == nil || errors.Is(err, errs.ErrUnsupported) {
 		t.Errorf("got %q, %v, want the error of the spec", code, err)
 	}
 }

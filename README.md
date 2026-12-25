@@ -462,7 +462,7 @@ scanlib gen py3 scanspec
 
 The generators write starter code for a solution: a program that reads the input the Scanspec describes into variables, and leaves the rest to the solver. Checks are not part of the generated code, and a Scanspec has to pass `scanlib check` for code to be generated from it.
 
-Not every language can read every Scanspec. `scanlib gen` fails with an error that says what is unsupported, and `Generate` returns an error wrapping `gen.ErrUnsupported`.
+Not every language can read every Scanspec. `scanlib gen` fails with an error that says what is unsupported, and `gen.Generate` returns an error wrapping `gen.ErrUnsupported`.
 
 | | C99 | C++14 | Go | Python 3 |
 | --- | --- | --- | --- | --- |
@@ -502,12 +502,16 @@ if err != nil {
 err = eval.Check(source)
 ```
 
-To generate code from a Scanspec, call `Generate` of `gen/c99`, `gen/cpp14`, `gen/go1` or `gen/py3`:
+To generate code from a Scanspec, call `gen.Generate` with one of `gen.Languages()`:
 
 ``` go
-code, err := py3.Generate(source)
-if errors.Is(err, gen.ErrUnsupported) {
-	// Python 3 can't read this Scanspec.
+for _, language := range gen.Languages() {
+	code, err := gen.Generate(language, source)
+	if errors.Is(err, gen.ErrUnsupported) {
+		// The language can't read this Scanspec.
+		continue
+	}
+	// ...
 }
 ```
 

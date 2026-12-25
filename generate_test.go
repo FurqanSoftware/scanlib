@@ -8,6 +8,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"sort"
 	"strings"
 	"sync"
 	"testing"
@@ -16,19 +18,14 @@ import (
 	"git.furqansoftware.net/toph/scanlib/ast"
 	"git.furqansoftware.net/toph/scanlib/eval"
 	"git.furqansoftware.net/toph/scanlib/gen"
-	"git.furqansoftware.net/toph/scanlib/gen/c99"
-	"git.furqansoftware.net/toph/scanlib/gen/cpp14"
-	"git.furqansoftware.net/toph/scanlib/gen/go1"
-	"git.furqansoftware.net/toph/scanlib/gen/py3"
 	"github.com/google/go-cmp/cmp"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden files of the generators")
 
 type language struct {
-	key   string
-	ext   string
-	genFn func(*ast.Source) ([]byte, error)
+	key string
+	ext string
 
 	// tool is the program that build needs, and build returns the command
 	// that runs the code in the file src, compiling it into dir first if
@@ -42,33 +39,42 @@ var (
 		{
 			key:   "c99",
 			ext:   ".c",
-			genFn: c99.Generate,
 			tool:  "gcc",
 			build: buildC99,
 		},
 		{
 			key:   "cpp14",
 			ext:   ".cpp",
-			genFn: cpp14.Generate,
 			tool:  "g++",
 			build: buildCPP14,
 		},
 		{
 			key:   "go1",
 			ext:   ".go",
-			genFn: go1.Generate,
 			tool:  "go",
 			build: buildGo1,
 		},
 		{
 			key:   "py3",
 			ext:   ".py",
-			genFn: py3.Generate,
 			tool:  "python3",
 			build: buildPy3,
 		},
 	}
 )
+
+// TestLanguages checks that the tests cover every language that package gen
+// generates code in.
+func TestLanguages(t *testing.T) {
+	var keys []string
+	for _, l := range langs {
+		keys = append(keys, l.key)
+	}
+	sort.Strings(keys)
+	if got := gen.Languages(); !slices.Equal(got, keys) {
+		t.Errorf("gen.Languages() = %v, tests cover %v", got, keys)
+	}
+}
 
 // TestGenerate generates code in every language for every spec in testdata
 // that type-checks. The code must match the spec's golden file for the
@@ -99,7 +105,7 @@ func TestGenerate(t *testing.T) {
 				t.Run(fi.Name(), func(t *testing.T) {
 					golden := filepath.Join("./testdata", fi.Name(), l.key+l.ext)
 
-					code, err := l.genFn(n)
+					code, err := gen.Generate(l.key, n)
 					if errors.Is(err, gen.ErrUnsupported) {
 						if *update {
 							err := os.Remove(golden)

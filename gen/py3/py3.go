@@ -11,8 +11,8 @@ import (
 
 	"git.furqansoftware.net/toph/scanlib/ast"
 	"git.furqansoftware.net/toph/scanlib/eval"
-	"git.furqansoftware.net/toph/scanlib/gen"
 	"git.furqansoftware.net/toph/scanlib/gen/internal/code"
+	"git.furqansoftware.net/toph/scanlib/gen/internal/errs"
 	"git.furqansoftware.net/toph/scanlib/gen/internal/ir"
 )
 
@@ -71,7 +71,7 @@ type generator struct {
 // The code reads a line at a time where the spec's reads fall into whole
 // lines, and otherwise reads the input as a stream of tokens.
 //
-// It returns an error wrapping [gen.ErrUnsupported] if the Scanspec calls a
+// It returns an error wrapping gen.ErrUnsupported if the Scanspec calls a
 // function other than len, toInt64, math.min, math.max and math.abs, or
 // reads whole lines while its other reads don't fall into lines. It returns the error of the Scanspec if it doesn't type-check.
 func Generate(n *ast.Source) ([]byte, error) {
@@ -159,7 +159,7 @@ func (g *generator) stmts(body []ir.Stmt, top bool) error {
 
 		case *ir.Scanln:
 			if g.tokens {
-				err = fmt.Errorf("%w: scanln among reads that don't fall into lines", gen.ErrUnsupported)
+				err = fmt.Errorf("%w: scanln among reads that don't fall into lines", errs.ErrUnsupported)
 				break
 			}
 			for _, t := range s.Targets {
@@ -202,7 +202,7 @@ func (g *generator) stmts(body []ir.Stmt, top bool) error {
 
 		case *ir.ForScanln:
 			if g.tokens {
-				err = fmt.Errorf("%w: scanln among reads that don't fall into lines", gen.ErrUnsupported)
+				err = fmt.Errorf("%w: scanln among reads that don't fall into lines", errs.ErrUnsupported)
 				break
 			}
 			err = g.until("EOFError", func() error {
@@ -306,7 +306,7 @@ func (g *generator) exprs(xs []ir.Expr) ([]string, error) {
 func conv(t ir.Target) (string, error) {
 	c, ok := convs[t.Type.Kind]
 	if !ok || t.Type.Dims > 0 {
-		return "", fmt.Errorf("%w: %s", gen.ErrUnsupportedType, t.Type)
+		return "", fmt.Errorf("%w: %s", errs.ErrUnsupportedType, t.Type)
 	}
 	return c, nil
 }

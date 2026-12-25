@@ -8,7 +8,7 @@ import (
 
 	"git.furqansoftware.net/toph/scanlib/ast"
 	"git.furqansoftware.net/toph/scanlib/eval"
-	"git.furqansoftware.net/toph/scanlib/gen"
+	"git.furqansoftware.net/toph/scanlib/gen/internal/errs"
 	"git.furqansoftware.net/toph/scanlib/gen/internal/ir"
 )
 
@@ -58,7 +58,7 @@ var (
 				return "len(" + args[0] + ")", nil
 			},
 			"toInt64": func(_ []string, call *ir.Call) (string, error) {
-				return "", fmt.Errorf("%w: %s with %d arguments", gen.ErrUnsupportedFunction, call.Func, len(call.Args))
+				return "", fmt.Errorf("%w: %s with %d arguments", errs.ErrUnsupportedFunction, call.Func, len(call.Args))
 			},
 		},
 	}
@@ -187,8 +187,8 @@ func TestExprUnsupported(t *testing.T) {
 	}
 	for _, tt := range tests {
 		got, err := tt.dialect.Expr(value(t, tt.target, tt.expr))
-		if got != "" || !errors.Is(err, gen.ErrUnsupported) || err.Error() != tt.want {
-			t.Errorf("%s: got %q, %v, want %q wrapping gen.ErrUnsupported", tt.expr, got, err, tt.want)
+		if got != "" || !errors.Is(err, errs.ErrUnsupported) || err.Error() != tt.want {
+			t.Errorf("%s: got %q, %v, want %q wrapping errs.ErrUnsupported", tt.expr, got, err, tt.want)
 		}
 	}
 }

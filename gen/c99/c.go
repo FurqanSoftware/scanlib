@@ -12,8 +12,8 @@ import (
 
 	"git.furqansoftware.net/toph/scanlib/ast"
 	"git.furqansoftware.net/toph/scanlib/eval"
-	"git.furqansoftware.net/toph/scanlib/gen"
 	"git.furqansoftware.net/toph/scanlib/gen/internal/code"
+	"git.furqansoftware.net/toph/scanlib/gen/internal/errs"
 	"git.furqansoftware.net/toph/scanlib/gen/internal/ir"
 )
 
@@ -65,7 +65,7 @@ type generator struct {
 }
 
 // Generate generates C99 source code that reads the input a Scanspec
-// describes. It returns an error wrapping [gen.ErrUnsupported] if the
+// describes. It returns an error wrapping gen.ErrUnsupported if the
 // Scanspec uses strings, reads a bool, or calls a function, and the error of
 // the Scanspec if it doesn't type-check.
 func Generate(n *ast.Source) ([]byte, error) {
@@ -149,7 +149,7 @@ func (g *generator) stmts(body []ir.Stmt) ([]string, error) {
 			g.cw.Println(call + ";")
 
 		case *ir.Scanln:
-			err = fmt.Errorf("%w: string", gen.ErrUnsupportedType)
+			err = fmt.Errorf("%w: string", errs.ErrUnsupportedType)
 
 		case *ir.EOL:
 
@@ -171,7 +171,7 @@ func (g *generator) stmts(body []ir.Stmt) ([]string, error) {
 			}
 
 		case *ir.ForScanln:
-			err = fmt.Errorf("%w: string", gen.ErrUnsupportedType)
+			err = fmt.Errorf("%w: string", errs.ErrUnsupportedType)
 		}
 		if err != nil {
 			return nil, err
@@ -206,7 +206,7 @@ func (g *generator) free(arrays []string) {
 func (g *generator) decl(s *ir.Decl, scanned map[string]bool) error {
 	t, ok := types[s.Type.Kind]
 	if !ok {
-		return fmt.Errorf("%w: %s", gen.ErrUnsupportedType, s.Type.Kind)
+		return fmt.Errorf("%w: %s", errs.ErrUnsupportedType, s.Type.Kind)
 	}
 	if s.Type.Kind == eval.Bool {
 		g.includes["stdbool.h"] = true
@@ -259,7 +259,7 @@ func (g *generator) scanf(targets []ir.Target) (string, error) {
 	for i, t := range targets {
 		f, ok := scanFormats[t.Type.Kind]
 		if !ok || t.Type.Dims > 0 {
-			return "", fmt.Errorf("%w: %s", gen.ErrUnsupportedType, t.Type)
+			return "", fmt.Errorf("%w: %s", errs.ErrUnsupportedType, t.Type)
 		}
 		formats[i] = f
 		ref, err := g.target(t)
@@ -334,7 +334,7 @@ func (g *generator) expr(x ir.Expr) (string, error) {
 	var err error
 	ir.Inspect(x, func(x ir.Expr) bool {
 		if x.Type().Kind == eval.String {
-			err = fmt.Errorf("%w: %s", gen.ErrUnsupportedType, eval.String)
+			err = fmt.Errorf("%w: %s", errs.ErrUnsupportedType, eval.String)
 		}
 		if _, ok := x.(*ir.BoolLit); ok {
 			g.includes["stdbool.h"] = true

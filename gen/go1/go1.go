@@ -12,8 +12,8 @@ import (
 
 	"git.furqansoftware.net/toph/scanlib/ast"
 	"git.furqansoftware.net/toph/scanlib/eval"
-	"git.furqansoftware.net/toph/scanlib/gen"
 	"git.furqansoftware.net/toph/scanlib/gen/internal/code"
+	"git.furqansoftware.net/toph/scanlib/gen/internal/errs"
 	"git.furqansoftware.net/toph/scanlib/gen/internal/ir"
 )
 
@@ -73,7 +73,7 @@ type generator struct {
 }
 
 // Generate generates Go source code that reads the input a Scanspec
-// describes. It returns an error wrapping [gen.ErrUnsupported] if the
+// describes. It returns an error wrapping gen.ErrUnsupported if the
 // Scanspec calls a function other than len, math.min, math.max and math.abs,
 // or raises a constant expression to a power, and the error of the Scanspec
 // if it doesn't type-check.
@@ -104,7 +104,7 @@ func Generate(n *ast.Source) ([]byte, error) {
 				return "ipow(" + base + ", " + exp + ")", nil
 			}
 			// A function can't take part in a constant expression.
-			return "", fmt.Errorf("%w operator: ** on constants", gen.ErrUnsupported)
+			return "", fmt.Errorf("%w operator: ** on constants", errs.ErrUnsupported)
 		},
 		Funcs: map[string]func([]string, *ir.Call) (string, error){
 			"len": func(args []string, _ *ir.Call) (string, error) {

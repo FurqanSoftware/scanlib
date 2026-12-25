@@ -1,5 +1,6 @@
-// Package gen provides the errors shared by the Scanspec code generators.
-package gen
+// Package errs holds the errors that the generators share. Package gen
+// exports them.
+package errs
 
 import (
 	"errors"
