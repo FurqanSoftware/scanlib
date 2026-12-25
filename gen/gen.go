@@ -13,6 +13,7 @@ import (
 	"git.furqansoftware.net/toph/scanlib/gen/cpp14"
 	"git.furqansoftware.net/toph/scanlib/gen/go1"
 	"git.furqansoftware.net/toph/scanlib/gen/internal/errs"
+	"git.furqansoftware.net/toph/scanlib/gen/java8"
 	"git.furqansoftware.net/toph/scanlib/gen/py3"
 )
 
@@ -36,6 +37,7 @@ var generators = map[string]func(*ast.Source) ([]byte, error){
 	"c99":   c99.Generate,
 	"cpp14": cpp14.Generate,
 	"go1":   go1.Generate,
+	"java8": java8.Generate,
 	"py3":   py3.Generate,
 }
 

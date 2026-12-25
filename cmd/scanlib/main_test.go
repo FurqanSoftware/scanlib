@@ -125,7 +125,7 @@ func TestGenFile(t *testing.T) {
 	if err := genFile(&buf, "c99", undefined); err == nil || errors.Is(err, gen.ErrUnsupported) {
 		t.Errorf("spec with an error: err = %v, want the error of the spec", err)
 	}
-	if err := genFile(&buf, "cobol", good); !errors.Is(err, gen.ErrUnknownLanguage) || !strings.Contains(err.Error(), "c99, cpp14, go1, py3") {
+	if err := genFile(&buf, "cobol", good); !errors.Is(err, gen.ErrUnknownLanguage) || !strings.Contains(err.Error(), "c99, cpp14, go1, java8, py3") {
 		t.Errorf("unknown language: err = %v, want one listing the languages", err)
 	}
 	if err := genFile(&buf, "py3", filepath.Join(dir, "missing.scanspec")); err == nil {

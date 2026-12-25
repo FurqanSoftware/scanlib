@@ -36,6 +36,16 @@ type Dialect struct {
 	// numeric types. If it is nil, conversions are left to the language.
 	Convert func(x string, from, to types.Type) string
 
+	// Compare writes the comparison of l and r with the operator op, for
+	// operands of a type that the language doesn't compare with its
+	// operators. l and r are already written, as primary expressions. It
+	// reports false for the types that the operators do compare.
+	Compare func(op, l, r string, operands types.Type) (string, bool)
+
+	// Index writes the index x of an array, already written as s. If it is
+	// nil, the index is s.
+	Index func(s string, x ir.Expr) string
+
 	// Int writes an integer literal. It defaults to the decimal digits.
 	Int func(v int64) string
 
@@ -116,6 +126,9 @@ func (d *Dialect) expr(x ir.Expr) (string, int, error) {
 			if err != nil {
 				return "", 0, err
 			}
+			if d.Index != nil {
+				s = d.Index(s, i)
+			}
 			b.WriteString("[" + s + "]")
 		}
 		return b.String(), precPrimary, nil
@@ -177,6 +190,12 @@ func (d *Dialect) binary(x *ir.Binary) (string, int, error) {
 		// Languages disagree on what a < b < c means, so a comparison of
 		// a comparison is always parenthesized.
 		prec, left = precCompare, 1
+		if d.Compare != nil {
+			s, ok, err := d.compare(x)
+			if ok || err != nil {
+				return s, precCompare, err
+			}
+		}
 	case "+", "-":
 		prec = precAdd
 	case "*":
@@ -204,6 +223,21 @@ func (d *Dialect) binary(x *ir.Binary) (string, int, error) {
 		return "", 0, err
 	}
 	return l + " " + op + " " + r, prec, nil
+}
+
+// compare writes x with the Compare function of the dialect. It reports false
+// if the function leaves x to the operators.
+func (d *Dialect) compare(x *ir.Binary) (string, bool, error) {
+	l, err := d.operand(x.L, precPrimary)
+	if err != nil {
+		return "", false, err
+	}
+	r, err := d.operand(x.R, precPrimary)
+	if err != nil {
+		return "", false, err
+	}
+	s, ok := d.Compare(x.Op, l, r, x.Operands)
+	return s, ok, nil
 }
 
 func (d *Dialect) power(x *ir.Binary) (string, int, error) {

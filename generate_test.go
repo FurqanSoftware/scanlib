@@ -55,6 +55,12 @@ var (
 			build: buildGo1,
 		},
 		{
+			key:   "java8",
+			ext:   ".java",
+			tool:  "javac",
+			build: buildJava8,
+		},
+		{
 			key:   "py3",
 			ext:   ".py",
 			tool:  "python3",
@@ -208,6 +214,25 @@ func buildGo1(t *testing.T, src, dir string) []string {
 		t.Fatalf("go build: %v\n%s", err, out)
 	}
 	return []string{bin}
+}
+
+// buildJava8 compiles src into dir as the class Solution, and returns the command
+// that runs it.
+func buildJava8(t *testing.T, src, dir string) []string {
+	code, err := os.ReadFile(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	main := filepath.Join(dir, "Solution.java")
+	err = os.WriteFile(main, code, 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.Command("javac", "-source", "8", "-target", "8", "-Xlint:-options", "-d", dir, main).CombinedOutput()
+	if err != nil {
+		t.Fatalf("javac: %v\n%s", err, out)
+	}
+	return []string{"java", "-cp", dir, "Solution"}
 }
 
 func buildPy3(t *testing.T, src, dir string) []string {
