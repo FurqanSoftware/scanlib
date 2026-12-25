@@ -7,7 +7,7 @@ import (
 
 	"git.furqansoftware.net/toph/scanlib/eval"
 	"git.furqansoftware.net/toph/scanlib/gen"
-	"git.furqansoftware.net/toph/scanlib/gen/ir"
+	"git.furqansoftware.net/toph/scanlib/gen/internal/ir"
 )
 
 // Dialect describes how a language writes expressions. The zero value writes

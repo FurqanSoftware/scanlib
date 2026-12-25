@@ -345,7 +345,7 @@ func TestLowerError(t *testing.T) {
 // must lower to a program whose operations, conversions, targets and
 // declarations all have a type, and any other spec must return its error.
 func TestLowerTestdata(t *testing.T) {
-	paths, err := filepath.Glob("../../testdata/*/scanspec")
+	paths, err := filepath.Glob("../../../testdata/*/scanspec")
 	if err != nil {
 		t.Fatal(err)
 	}

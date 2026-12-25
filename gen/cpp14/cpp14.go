@@ -13,8 +13,8 @@ import (
 	"git.furqansoftware.net/toph/scanlib/ast"
 	"git.furqansoftware.net/toph/scanlib/eval"
 	"git.furqansoftware.net/toph/scanlib/gen"
-	"git.furqansoftware.net/toph/scanlib/gen/code"
-	"git.furqansoftware.net/toph/scanlib/gen/ir"
+	"git.furqansoftware.net/toph/scanlib/gen/internal/code"
+	"git.furqansoftware.net/toph/scanlib/gen/internal/ir"
 )
 
 // types maps the kinds of Scanspec to their C++ types.

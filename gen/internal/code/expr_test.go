@@ -9,7 +9,7 @@ import (
 	"git.furqansoftware.net/toph/scanlib/ast"
 	"git.furqansoftware.net/toph/scanlib/eval"
 	"git.furqansoftware.net/toph/scanlib/gen"
-	"git.furqansoftware.net/toph/scanlib/gen/ir"
+	"git.furqansoftware.net/toph/scanlib/gen/internal/ir"
 )
 
 const vars = "var N int\nvar M int64\nvar F float32\nvar D float64\nvar S string\nvar B bool\nvar A [3]int\nvar G [2][3]string\nvar class int\n"

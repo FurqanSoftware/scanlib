@@ -12,8 +12,8 @@ import (
 	"git.furqansoftware.net/toph/scanlib/ast"
 	"git.furqansoftware.net/toph/scanlib/eval"
 	"git.furqansoftware.net/toph/scanlib/gen"
-	"git.furqansoftware.net/toph/scanlib/gen/code"
-	"git.furqansoftware.net/toph/scanlib/gen/ir"
+	"git.furqansoftware.net/toph/scanlib/gen/internal/code"
+	"git.furqansoftware.net/toph/scanlib/gen/internal/ir"
 )
 
 // convs maps each kind to the Python function that converts a token to it. A
