@@ -11,27 +11,27 @@ import (
 	"strings"
 
 	"git.furqansoftware.net/toph/scanlib/ast"
-	"git.furqansoftware.net/toph/scanlib/eval"
 	"git.furqansoftware.net/toph/scanlib/gen/internal/code"
 	"git.furqansoftware.net/toph/scanlib/gen/internal/errs"
 	"git.furqansoftware.net/toph/scanlib/gen/internal/ir"
+	"git.furqansoftware.net/toph/scanlib/types"
 )
 
-// types maps the kinds that C99 code is generated for to their C types.
-var types = map[eval.Kind]string{
-	eval.Bool:    "bool",
-	eval.Int:     "int",
-	eval.Int64:   "long long",
-	eval.Float32: "float",
-	eval.Float64: "double",
+// typeNames maps the kinds that C99 code is generated for to their C types.
+var typeNames = map[types.Kind]string{
+	types.Bool:    "bool",
+	types.Int:     "int",
+	types.Int64:   "long long",
+	types.Float32: "float",
+	types.Float64: "double",
 }
 
 // scanFormats maps the kinds that scanf can read to their conversions.
-var scanFormats = map[eval.Kind]string{
-	eval.Int:     "%d",
-	eval.Int64:   "%lld",
-	eval.Float32: "%f",
-	eval.Float64: "%lf",
+var scanFormats = map[types.Kind]string{
+	types.Int:     "%d",
+	types.Int64:   "%lld",
+	types.Float32: "%f",
+	types.Float64: "%lf",
 }
 
 // reserved holds the keywords of C99 and the names that the generated code
@@ -87,8 +87,8 @@ func Generate(n *ast.Source) ([]byte, error) {
 			}
 			return s
 		},
-		Power: func(base, exp string, operands eval.Type) (string, error) {
-			if operands.Kind == eval.Float64 {
+		Power: func(base, exp string, operands types.Type) (string, error) {
+			if operands.Kind == types.Float64 {
 				g.includes["math.h"] = true
 				return "pow(" + base + ", " + exp + ")", nil
 			}
@@ -204,17 +204,17 @@ func (g *generator) free(arrays []string) {
 // decl writes the declaration s. The variables in scanned are left without
 // an initial value.
 func (g *generator) decl(s *ir.Decl, scanned map[string]bool) error {
-	t, ok := types[s.Type.Kind]
+	t, ok := typeNames[s.Type.Kind]
 	if !ok {
 		return fmt.Errorf("%w: %s", errs.ErrUnsupportedType, s.Type.Kind)
 	}
-	if s.Type.Kind == eval.Bool {
+	if s.Type.Kind == types.Bool {
 		g.includes["stdbool.h"] = true
 	}
 
 	if s.Type.Dims == 0 {
 		zero := "0"
-		if s.Type.Kind == eval.Bool {
+		if s.Type.Kind == types.Bool {
 			zero = "false"
 		}
 		vars := make([]string, len(s.Names))
@@ -333,8 +333,8 @@ func (g *generator) forRange(s *ir.ForRange) error {
 func (g *generator) expr(x ir.Expr) (string, error) {
 	var err error
 	ir.Inspect(x, func(x ir.Expr) bool {
-		if x.Type().Kind == eval.String {
-			err = fmt.Errorf("%w: %s", errs.ErrUnsupportedType, eval.String)
+		if x.Type().Kind == types.String {
+			err = fmt.Errorf("%w: %s", errs.ErrUnsupportedType, types.String)
 		}
 		if _, ok := x.(*ir.BoolLit); ok {
 			g.includes["stdbool.h"] = true

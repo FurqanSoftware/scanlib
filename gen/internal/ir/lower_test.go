@@ -9,6 +9,7 @@ import (
 
 	"git.furqansoftware.net/toph/scanlib/ast"
 	"git.furqansoftware.net/toph/scanlib/eval"
+	"git.furqansoftware.net/toph/scanlib/types"
 )
 
 // dumpExpr writes x in a form that shows the shape of the tree: every binary
@@ -207,17 +208,17 @@ func TestLowerExprTypes(t *testing.T) {
 	tests := []struct {
 		target string
 		expr   string
-		want   eval.Type
+		want   types.Type
 	}{
-		{"B", `N < M`, eval.Type{Kind: eval.Bool}},
-		{"D", `1 + 2`, eval.Type{Kind: eval.UntypedInt}},
-		{"D", `1.5`, eval.Type{Kind: eval.UntypedFloat}},
-		{"D", `N + M`, eval.Type{Kind: eval.Float64}},
-		{"M", `N + M`, eval.Type{Kind: eval.Int64}},
-		{"N", `-N`, eval.Type{Kind: eval.Int}},
-		{"N", `len(G[1])`, eval.Type{Kind: eval.Int}},
-		{"S", `G[1][0]`, eval.Type{Kind: eval.String}},
-		{"B", `true`, eval.Type{Kind: eval.Bool}},
+		{"B", `N < M`, types.Type{Kind: types.Bool}},
+		{"D", `1 + 2`, types.Type{Kind: types.UntypedInt}},
+		{"D", `1.5`, types.Type{Kind: types.UntypedFloat}},
+		{"D", `N + M`, types.Type{Kind: types.Float64}},
+		{"M", `N + M`, types.Type{Kind: types.Int64}},
+		{"N", `-N`, types.Type{Kind: types.Int}},
+		{"N", `len(G[1])`, types.Type{Kind: types.Int}},
+		{"S", `G[1][0]`, types.Type{Kind: types.String}},
+		{"B", `true`, types.Type{Kind: types.Bool}},
 	}
 	for _, tt := range tests {
 		p := lower(t, vars+tt.target+" = "+tt.expr+"\n")
@@ -232,7 +233,7 @@ func TestLowerExprTypes(t *testing.T) {
 	sum := p.Body[len(p.Body)-1].(*Assign).Value.(*Binary)
 	whole := sum.L.(*Call).Args[0].Type()
 	row := sum.R.(*Call).Args[0].Type()
-	if whole != (eval.Type{Kind: eval.String, Dims: 2}) || row != (eval.Type{Kind: eval.String, Dims: 1}) {
+	if whole != (types.Type{Kind: types.String, Dims: 2}) || row != (types.Type{Kind: types.String, Dims: 1}) {
 		t.Errorf("argument types = %v and %v, want [][]string and []string", whole, row)
 	}
 }

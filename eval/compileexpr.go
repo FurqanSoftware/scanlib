@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"git.furqansoftware.net/toph/scanlib/ast"
+	"git.furqansoftware.net/toph/scanlib/types"
 	"github.com/alecthomas/participle/v2/lexer"
 )
 
@@ -127,7 +128,7 @@ type compiler struct {
 	scope *scope
 
 	// info collects the types of the nodes compiled, if it is not nil.
-	info *Info
+	info *types.Info
 }
 
 func (c *compiler) expr(n *ast.Expr) (operand, error) {

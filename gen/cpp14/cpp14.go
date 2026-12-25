@@ -11,20 +11,20 @@ import (
 	"strings"
 
 	"git.furqansoftware.net/toph/scanlib/ast"
-	"git.furqansoftware.net/toph/scanlib/eval"
 	"git.furqansoftware.net/toph/scanlib/gen/internal/code"
 	"git.furqansoftware.net/toph/scanlib/gen/internal/errs"
 	"git.furqansoftware.net/toph/scanlib/gen/internal/ir"
+	"git.furqansoftware.net/toph/scanlib/types"
 )
 
-// types maps the kinds of Scanspec to their C++ types.
-var types = map[eval.Kind]string{
-	eval.Bool:    "bool",
-	eval.Int:     "int",
-	eval.Int64:   "long long",
-	eval.Float32: "float",
-	eval.Float64: "double",
-	eval.String:  "string",
+// typeNames maps the kinds of Scanspec to their C++ types.
+var typeNames = map[types.Kind]string{
+	types.Bool:    "bool",
+	types.Int:     "int",
+	types.Int64:   "long long",
+	types.Float32: "float",
+	types.Float64: "double",
+	types.String:  "string",
 }
 
 // reserved holds the keywords of C++14 and the names from the standard
@@ -92,8 +92,8 @@ func Generate(n *ast.Source) ([]byte, error) {
 			}
 			return s
 		},
-		Power: func(base, exp string, operands eval.Type) (string, error) {
-			if operands.Kind == eval.Float64 {
+		Power: func(base, exp string, operands types.Type) (string, error) {
+			if operands.Kind == types.Float64 {
 				g.includes["cmath"] = true
 				return "pow(" + base + ", " + exp + ")", nil
 			}
@@ -181,7 +181,7 @@ func (g *generator) minMax(name string) func([]string, *ir.Call) (string, error)
 		f := name
 		for _, a := range call.Args {
 			if a.Type() != call.Typ {
-				f += "<" + types[call.Typ.Kind] + ">"
+				f += "<" + typeNames[call.Typ.Kind] + ">"
 				break
 			}
 		}
@@ -266,17 +266,17 @@ func (g *generator) block(head string, body []ir.Stmt) error {
 // decl writes the declaration s. The variables in scanned are left without
 // an initial value.
 func (g *generator) decl(s *ir.Decl, scanned map[string]bool) error {
-	t := types[s.Type.Kind]
-	if s.Type.Kind == eval.String {
+	t := typeNames[s.Type.Kind]
+	if s.Type.Kind == types.String {
 		g.includes["string"] = true
 	}
 
 	if s.Type.Dims == 0 {
 		zero := " = 0"
 		switch s.Type.Kind {
-		case eval.Bool:
+		case types.Bool:
 			zero = " = false"
-		case eval.String:
+		case types.String:
 			zero = ""
 		}
 		vars := make([]string, len(s.Names))
@@ -319,7 +319,7 @@ func (g *generator) decl(s *ir.Decl, scanned map[string]bool) error {
 func (g *generator) cin(targets []ir.Target) (string, error) {
 	s := "cin"
 	for _, t := range targets {
-		if t.Type.Kind == eval.Bool || t.Type.Dims > 0 {
+		if t.Type.Kind == types.Bool || t.Type.Dims > 0 {
 			return "", fmt.Errorf("%w: %s", errs.ErrUnsupportedType, t.Type)
 		}
 		ref, err := g.target(t)

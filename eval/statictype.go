@@ -3,34 +3,24 @@ package eval
 import (
 	"math"
 	"strings"
+
+	"git.furqansoftware.net/toph/scanlib/types"
 )
 
 // kind identifies the element of a static type.
-type kind uint8
+type kind = types.Kind
 
 const (
-	kindInvalid kind = iota
-	kindBool
-	kindInt
-	kindInt64
-	kindFloat32
-	kindFloat64
-	kindString
-	kindUntypedInt
-	kindUntypedFloat
+	kindInvalid      = types.Invalid
+	kindBool         = types.Bool
+	kindInt          = types.Int
+	kindInt64        = types.Int64
+	kindFloat32      = types.Float32
+	kindFloat64      = types.Float64
+	kindString       = types.String
+	kindUntypedInt   = types.UntypedInt
+	kindUntypedFloat = types.UntypedFloat
 )
-
-var kindNames = [...]string{
-	kindInvalid:      "invalid",
-	kindBool:         "bool",
-	kindInt:          "int",
-	kindInt64:        "int64",
-	kindFloat32:      "float32",
-	kindFloat64:      "float64",
-	kindString:       "string",
-	kindUntypedInt:   "untyped int",
-	kindUntypedFloat: "untyped float",
-}
 
 // typ is the static type of a variable or an expression. With dims above
 // zero, it is an array of that many dimensions whose innermost elements are of
@@ -82,7 +72,7 @@ func (t typ) elem() typ {
 }
 
 func (t typ) String() string {
-	return strings.Repeat("[]", int(t.dims)) + kindNames[t.kind]
+	return strings.Repeat("[]", int(t.dims)) + t.kind.String()
 }
 
 // isInteger reports whether t is an integer type or an untyped integer

@@ -38,7 +38,7 @@ func newArray(k kind, n int, dims []int) array {
 	case kindString:
 		a.strings = make([]string, n)
 	default:
-		panic("no array of " + kindNames[k])
+		panic("no array of " + k.String())
 	}
 	return a
 }

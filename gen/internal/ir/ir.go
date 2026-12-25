@@ -2,7 +2,7 @@
 // the statements that read the input, with typed expressions.
 package ir
 
-import "git.furqansoftware.net/toph/scanlib/eval"
+import "git.furqansoftware.net/toph/scanlib/types"
 
 // Program is a lowered Scanspec.
 type Program struct {
@@ -21,7 +21,7 @@ type Decl struct {
 
 	// Type is the type of each variable. For an array, Lengths holds the
 	// length of each dimension, outermost first.
-	Type    eval.Type
+	Type    types.Type
 	Lengths []Expr
 }
 
@@ -94,7 +94,7 @@ type Target struct {
 	Indices []Expr
 
 	// Type is the type of the variable or element.
-	Type eval.Type
+	Type types.Type
 }
 
 // Expr is an expression: *IntLit, *FloatLit, *StringLit, *BoolLit, *Var,
@@ -102,7 +102,7 @@ type Target struct {
 type Expr interface {
 	// Type returns the type of the expression's value. An expression made
 	// only of literals has the type of an untyped constant.
-	Type() eval.Type
+	Type() types.Type
 }
 
 // IntLit is an integer literal.
@@ -130,14 +130,14 @@ type BoolLit struct {
 type Var struct {
 	Name    string
 	Indices []Expr
-	Typ     eval.Type
+	Typ     types.Type
 }
 
 // Unary applies the operator Op, which is "-", to X.
 type Unary struct {
 	Op  string
 	X   Expr
-	Typ eval.Type
+	Typ types.Type
 }
 
 // Binary applies the operator Op to L and R. Op is one of
@@ -149,14 +149,14 @@ type Binary struct {
 	// Operands is the type the operator works in. L and R are of this type,
 	// or are untyped constants. It tells integer division and integer power
 	// from their floating-point forms.
-	Operands eval.Type
-	Typ      eval.Type
+	Operands types.Type
+	Typ      types.Type
 }
 
 // Convert converts the numeric value of X to the numeric type Typ.
 type Convert struct {
 	X   Expr
-	Typ eval.Type
+	Typ types.Type
 }
 
 // Call calls the function Func with Args. A function in a module is named
@@ -164,15 +164,15 @@ type Convert struct {
 type Call struct {
 	Func string
 	Args []Expr
-	Typ  eval.Type
+	Typ  types.Type
 }
 
-func (*IntLit) Type() eval.Type    { return eval.Type{Kind: eval.UntypedInt} }
-func (*FloatLit) Type() eval.Type  { return eval.Type{Kind: eval.UntypedFloat} }
-func (*StringLit) Type() eval.Type { return eval.Type{Kind: eval.String} }
-func (*BoolLit) Type() eval.Type   { return eval.Type{Kind: eval.Bool} }
-func (x *Var) Type() eval.Type     { return x.Typ }
-func (x *Unary) Type() eval.Type   { return x.Typ }
-func (x *Binary) Type() eval.Type  { return x.Typ }
-func (x *Convert) Type() eval.Type { return x.Typ }
-func (x *Call) Type() eval.Type    { return x.Typ }
+func (*IntLit) Type() types.Type    { return types.Type{Kind: types.UntypedInt} }
+func (*FloatLit) Type() types.Type  { return types.Type{Kind: types.UntypedFloat} }
+func (*StringLit) Type() types.Type { return types.Type{Kind: types.String} }
+func (*BoolLit) Type() types.Type   { return types.Type{Kind: types.Bool} }
+func (x *Var) Type() types.Type     { return x.Typ }
+func (x *Unary) Type() types.Type   { return x.Typ }
+func (x *Binary) Type() types.Type  { return x.Typ }
+func (x *Convert) Type() types.Type { return x.Typ }
+func (x *Call) Type() types.Type    { return x.Typ }

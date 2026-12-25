@@ -11,10 +11,10 @@ import (
 	"strings"
 
 	"git.furqansoftware.net/toph/scanlib/ast"
-	"git.furqansoftware.net/toph/scanlib/eval"
 	"git.furqansoftware.net/toph/scanlib/gen/internal/code"
 	"git.furqansoftware.net/toph/scanlib/gen/internal/errs"
 	"git.furqansoftware.net/toph/scanlib/gen/internal/ir"
+	"git.furqansoftware.net/toph/scanlib/types"
 )
 
 // reserved holds the keywords of Go, and the predeclared and other names
@@ -91,15 +91,15 @@ func Generate(n *ast.Source) ([]byte, error) {
 	}
 	g.dialect = &code.Dialect{
 		Name: reserved,
-		Convert: func(x string, _, to eval.Type) string {
+		Convert: func(x string, _, to types.Type) string {
 			return to.Kind.String() + "(" + x + ")"
 		},
-		Power: func(base, exp string, operands eval.Type) (string, error) {
+		Power: func(base, exp string, operands types.Type) (string, error) {
 			switch operands.Kind {
-			case eval.Float64:
+			case types.Float64:
 				g.imports["math"] = true
 				return "math.Pow(" + base + ", " + exp + ")", nil
-			case eval.Int, eval.Int64:
+			case types.Int, types.Int64:
 				g.helpers["ipow"] = true
 				return "ipow(" + base + ", " + exp + ")", nil
 			}
@@ -206,7 +206,7 @@ func minMax(name string) func([]string, *ir.Call) (string, error) {
 		args = append([]string(nil), args...)
 		for i, a := range call.Args {
 			switch t := a.Type(); t.Kind {
-			case call.Typ.Kind, eval.UntypedInt, eval.UntypedFloat:
+			case call.Typ.Kind, types.UntypedInt, types.UntypedFloat:
 			default:
 				args[i] = call.Typ.Kind.String() + "(" + args[i] + ")"
 			}

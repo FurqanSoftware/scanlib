@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"git.furqansoftware.net/toph/scanlib/ast"
+	"git.furqansoftware.net/toph/scanlib/types"
 )
 
 // infoVars declares the variables that the Info tests use.
@@ -14,7 +15,7 @@ const infoVars = "var N int\nvar M int64\nvar F float32\nvar D float64\nvar S st
 
 // analyze parses and analyzes infoVars followed by the given lines, and
 // returns the statements after the declarations.
-func analyze(t *testing.T, l ...string) ([]*ast.Statement, *Info) {
+func analyze(t *testing.T, l ...string) ([]*ast.Statement, *types.Info) {
 	t.Helper()
 	source, err := ast.ParseString("test", infoVars+lines(l...))
 	if err != nil {
@@ -31,27 +32,27 @@ func TestAnalyzeExprTypes(t *testing.T) {
 	tests := []struct {
 		target string
 		expr   string
-		want   Type
+		want   types.Type
 	}{
-		{"D", `1 + 2`, Type{Kind: UntypedInt}},
-		{"D", `1 + 2.5`, Type{Kind: UntypedFloat}},
-		{"D", `N`, Type{Kind: Int}},
-		{"D", `N + 1`, Type{Kind: Int}},
-		{"D", `N + M`, Type{Kind: Int64}},
-		{"D", `M * F`, Type{Kind: Float32}},
-		{"D", `N * 0.5`, Type{Kind: Float64}},
-		{"D", `(N + M) / D`, Type{Kind: Float64}},
-		{"D", `-M`, Type{Kind: Int64}},
-		{"D", `N ** 2`, Type{Kind: Int}},
-		{"D", `F ** 2`, Type{Kind: Float64}},
-		{"D", `A[N]`, Type{Kind: Int}},
-		{"D", `len(G[0])`, Type{Kind: Int}},
-		{"D", `toInt64(S)`, Type{Kind: Int64}},
-		{"S", `"x"`, Type{Kind: String}},
-		{"S", `G[1][N]`, Type{Kind: String}},
-		{"B", `N < M`, Type{Kind: Bool}},
-		{"B", `B && N == 1 || S == "x"`, Type{Kind: Bool}},
-		{"B", `true`, Type{Kind: Bool}},
+		{"D", `1 + 2`, types.Type{Kind: types.UntypedInt}},
+		{"D", `1 + 2.5`, types.Type{Kind: types.UntypedFloat}},
+		{"D", `N`, types.Type{Kind: types.Int}},
+		{"D", `N + 1`, types.Type{Kind: types.Int}},
+		{"D", `N + M`, types.Type{Kind: types.Int64}},
+		{"D", `M * F`, types.Type{Kind: types.Float32}},
+		{"D", `N * 0.5`, types.Type{Kind: types.Float64}},
+		{"D", `(N + M) / D`, types.Type{Kind: types.Float64}},
+		{"D", `-M`, types.Type{Kind: types.Int64}},
+		{"D", `N ** 2`, types.Type{Kind: types.Int}},
+		{"D", `F ** 2`, types.Type{Kind: types.Float64}},
+		{"D", `A[N]`, types.Type{Kind: types.Int}},
+		{"D", `len(G[0])`, types.Type{Kind: types.Int}},
+		{"D", `toInt64(S)`, types.Type{Kind: types.Int64}},
+		{"S", `"x"`, types.Type{Kind: types.String}},
+		{"S", `G[1][N]`, types.Type{Kind: types.String}},
+		{"B", `N < M`, types.Type{Kind: types.Bool}},
+		{"B", `B && N == 1 || S == "x"`, types.Type{Kind: types.Bool}},
+		{"B", `true`, types.Type{Kind: types.Bool}},
 	}
 	for _, tt := range tests {
 		stmts, info := analyze(t, tt.target+" = "+tt.expr)
@@ -71,11 +72,11 @@ func TestAnalyzeArrayArgumentTypes(t *testing.T) {
 	}
 	tests := []struct {
 		expr *ast.Expr
-		want Type
+		want types.Type
 	}{
-		{arg(sum.Left), Type{Kind: String, Dims: 2}},
-		{arg(sum.Right[0].Addition), Type{Kind: String, Dims: 1}},
-		{arg(sum.Right[1].Addition), Type{Kind: Int, Dims: 1}},
+		{arg(sum.Left), types.Type{Kind: types.String, Dims: 2}},
+		{arg(sum.Right[0].Addition), types.Type{Kind: types.String, Dims: 1}},
+		{arg(sum.Right[1].Addition), types.Type{Kind: types.Int, Dims: 1}},
 	}
 	for i, tt := range tests {
 		if got := info.Types[tt.expr]; got != tt.want {
@@ -88,7 +89,7 @@ func TestAnalyzeOperators(t *testing.T) {
 	t.Run("each operator in a chain has the type so far", func(t *testing.T) {
 		stmts, info := analyze(t, `D = N + M + F - 1`)
 		ops := stmts[0].AssignStmt.Value.Left.Left.Left.Right
-		want := []Type{{Kind: Int64}, {Kind: Float32}, {Kind: Float32}}
+		want := []types.Type{{Kind: types.Int64}, {Kind: types.Float32}, {Kind: types.Float32}}
 		for i, op := range ops {
 			if info.Types[op] != want[i] || info.Operands[op] != want[i] {
 				t.Errorf("operator %d: type = %v, operands = %v, want %v for both", i, info.Types[op], info.Operands[op], want[i])
@@ -100,7 +101,7 @@ func TestAnalyzeOperators(t *testing.T) {
 		stmts, info := analyze(t, `D = N * M / 2`)
 		ops := stmts[0].AssignStmt.Value.Left.Left.Left.Left.Right
 		for i, op := range ops {
-			if info.Types[op] != (Type{Kind: Int64}) || info.Operands[op] != (Type{Kind: Int64}) {
+			if info.Types[op] != (types.Type{Kind: types.Int64}) || info.Operands[op] != (types.Type{Kind: types.Int64}) {
 				t.Errorf("operator %d: type = %v, operands = %v, want int64 for both", i, info.Types[op], info.Operands[op])
 			}
 		}
@@ -108,20 +109,20 @@ func TestAnalyzeOperators(t *testing.T) {
 
 	comparisons := []struct {
 		expr     string
-		operands Type
+		operands types.Type
 	}{
-		{`N < M`, Type{Kind: Int64}},
-		{`M >= F`, Type{Kind: Float32}},
-		{`N == 2.5`, Type{Kind: Float64}},
-		{`N != 2`, Type{Kind: Int}},
-		{`1 < 2`, Type{Kind: UntypedInt}},
-		{`S == "x"`, Type{Kind: String}},
-		{`B == true`, Type{Kind: Bool}},
+		{`N < M`, types.Type{Kind: types.Int64}},
+		{`M >= F`, types.Type{Kind: types.Float32}},
+		{`N == 2.5`, types.Type{Kind: types.Float64}},
+		{`N != 2`, types.Type{Kind: types.Int}},
+		{`1 < 2`, types.Type{Kind: types.UntypedInt}},
+		{`S == "x"`, types.Type{Kind: types.String}},
+		{`B == true`, types.Type{Kind: types.Bool}},
 	}
 	for _, tt := range comparisons {
 		stmts, info := analyze(t, "B = "+tt.expr)
 		op := stmts[0].AssignStmt.Value.Left.Left.Right[0]
-		if info.Types[op] != (Type{Kind: Bool}) || info.Operands[op] != tt.operands {
+		if info.Types[op] != (types.Type{Kind: types.Bool}) || info.Operands[op] != tt.operands {
 			t.Errorf("%s: type = %v, operands = %v, want bool and %v", tt.expr, info.Types[op], info.Operands[op], tt.operands)
 		}
 	}
@@ -131,7 +132,7 @@ func TestAnalyzeOperators(t *testing.T) {
 		or := stmts[0].AssignStmt.Value.Right[0]
 		and := or.LogicalOr.Right[0]
 		for _, op := range []ast.Node{or, and} {
-			if info.Types[op] != (Type{Kind: Bool}) || info.Operands[op] != (Type{Kind: Bool}) {
+			if info.Types[op] != (types.Type{Kind: types.Bool}) || info.Operands[op] != (types.Type{Kind: types.Bool}) {
 				t.Errorf("%T: type = %v, operands = %v, want bool for both", op, info.Types[op], info.Operands[op])
 			}
 		}
@@ -139,13 +140,13 @@ func TestAnalyzeOperators(t *testing.T) {
 
 	powers := []struct {
 		expr string
-		want Type
+		want types.Type
 	}{
-		{`N ** 2`, Type{Kind: Int}},
-		{`N ** M`, Type{Kind: Int64}},
-		{`2 ** 10`, Type{Kind: UntypedInt}},
-		{`F ** 2`, Type{Kind: Float64}},
-		{`N ** 0.5`, Type{Kind: Float64}},
+		{`N ** 2`, types.Type{Kind: types.Int}},
+		{`N ** M`, types.Type{Kind: types.Int64}},
+		{`2 ** 10`, types.Type{Kind: types.UntypedInt}},
+		{`F ** 2`, types.Type{Kind: types.Float64}},
+		{`N ** 0.5`, types.Type{Kind: types.Float64}},
 	}
 	for _, tt := range powers {
 		stmts, info := analyze(t, "D = "+tt.expr)
@@ -180,16 +181,16 @@ func TestAnalyzeStatements(t *testing.T) {
 
 	refs := []struct {
 		ref  *ast.Reference
-		want Type
+		want types.Type
 	}{
-		{&stmts[0].ScanStmt.RefList[0], Type{Kind: Int}},
-		{&stmts[0].ScanStmt.RefList[1], Type{Kind: Int}},
-		{&stmts[0].ScanStmt.RefList[2], Type{Kind: String}},
-		{&stmts[0].ScanStmt.RefList[3], Type{Kind: Float32}},
-		{&stmts[1].ScanlnStmt.RefList[0], Type{Kind: String}},
-		{&stmts[1].ScanlnStmt.RefList[1], Type{Kind: String}},
-		{&stmts[2].AssignStmt.Ref, Type{Kind: Int}},
-		{&stmts[3].ForStmt.Block.Statements[2].ForStmt.Scan.RefList[0], Type{Kind: Float64}},
+		{&stmts[0].ScanStmt.RefList[0], types.Type{Kind: types.Int}},
+		{&stmts[0].ScanStmt.RefList[1], types.Type{Kind: types.Int}},
+		{&stmts[0].ScanStmt.RefList[2], types.Type{Kind: types.String}},
+		{&stmts[0].ScanStmt.RefList[3], types.Type{Kind: types.Float32}},
+		{&stmts[1].ScanlnStmt.RefList[0], types.Type{Kind: types.String}},
+		{&stmts[1].ScanlnStmt.RefList[1], types.Type{Kind: types.String}},
+		{&stmts[2].AssignStmt.Ref, types.Type{Kind: types.Int}},
+		{&stmts[3].ForStmt.Block.Statements[2].ForStmt.Scan.RefList[0], types.Type{Kind: types.Float64}},
 	}
 	for i, tt := range refs {
 		got, ok := info.Types[tt.ref]
@@ -199,13 +200,13 @@ func TestAnalyzeStatements(t *testing.T) {
 	}
 
 	loop := stmts[3].ForStmt
-	if got := info.Types[loop.Range]; got != (Type{Kind: Int}) {
+	if got := info.Types[loop.Range]; got != (types.Type{Kind: types.Int}) {
 		t.Errorf("loop index: type = %v, want int", got)
 	}
-	if got := info.Types[loop.Block.Statements[0].VarDecl]; got != (Type{Kind: Float64, Dims: 2}) {
+	if got := info.Types[loop.Block.Statements[0].VarDecl]; got != (types.Type{Kind: types.Float64, Dims: 2}) {
 		t.Errorf("var x, y: type = %v, want [][]float64", got)
 	}
-	if got := info.Types[loop.Block.Statements[1].VarDecl]; got != (Type{Kind: Bool}) {
+	if got := info.Types[loop.Block.Statements[1].VarDecl]; got != (types.Type{Kind: types.Bool}) {
 		t.Errorf("var z: type = %v, want bool", got)
 	}
 }
@@ -223,15 +224,15 @@ func TestAnalyzeError(t *testing.T) {
 
 func TestTypeString(t *testing.T) {
 	tests := []struct {
-		t    Type
+		t    types.Type
 		want string
 	}{
-		{Type{Kind: Int}, "int"},
-		{Type{Kind: Float32, Dims: 1}, "[]float32"},
-		{Type{Kind: String, Dims: 3}, "[][][]string"},
-		{Type{Kind: UntypedFloat}, "untyped float"},
-		{Type{}, "invalid"},
-		{Type{Kind: Kind(200)}, "invalid"},
+		{types.Type{Kind: types.Int}, "int"},
+		{types.Type{Kind: types.Float32, Dims: 1}, "[]float32"},
+		{types.Type{Kind: types.String, Dims: 3}, "[][][]string"},
+		{types.Type{Kind: types.UntypedFloat}, "untyped float"},
+		{types.Type{}, "invalid"},
+		{types.Type{Kind: types.Kind(200)}, "invalid"},
 	}
 	for _, tt := range tests {
 		if got := tt.t.String(); got != tt.want {
@@ -302,7 +303,7 @@ func TestAnalyzeCoversTestdata(t *testing.T) {
 				typed, operator = true, n.Exponent != nil
 			}
 			if typed {
-				if got, ok := info.Types[n]; !ok || got.Kind == Invalid {
+				if got, ok := info.Types[n]; !ok || got.Kind == types.Invalid {
 					t.Errorf("%s: %T has type %v (recorded %t)", path, n, got, ok)
 				}
 			}

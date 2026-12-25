@@ -5,6 +5,7 @@ import (
 
 	"git.furqansoftware.net/toph/scanlib/ast"
 	"git.furqansoftware.net/toph/scanlib/eval"
+	"git.furqansoftware.net/toph/scanlib/types"
 )
 
 // Lower type-checks a Scanspec AST and returns the program that reads its
@@ -20,7 +21,7 @@ func Lower(source *ast.Source) (*Program, error) {
 }
 
 type lowerer struct {
-	info *eval.Info
+	info *types.Info
 }
 
 func (l *lowerer) block(n *ast.Block) []Stmt {
@@ -222,7 +223,7 @@ func (l *lowerer) primary(n *ast.Primary) Expr {
 
 	case n.Variable != nil:
 		v := n.Variable
-		if len(v.Indices) == 0 && l.info.Types[n].Kind == eval.Bool {
+		if len(v.Indices) == 0 && l.info.Types[n].Kind == types.Bool {
 			switch v.Ident {
 			case "true":
 				return &BoolLit{Value: true}
@@ -251,7 +252,7 @@ func (l *lowerer) binary(op string, x, y Expr, node ast.Node) Expr {
 // convert returns x as a value of type t. It wraps x in a Convert if both
 // types are numeric, typed and different. An untyped constant takes the type
 // that its place needs without a conversion.
-func convert(x Expr, t eval.Type) Expr {
+func convert(x Expr, t types.Type) Expr {
 	from := x.Type()
 	if from == t || !typedNumeric(from) || !typedNumeric(t) {
 		return x
@@ -259,12 +260,12 @@ func convert(x Expr, t eval.Type) Expr {
 	return &Convert{X: x, Typ: t}
 }
 
-func typedNumeric(t eval.Type) bool {
+func typedNumeric(t types.Type) bool {
 	if t.Dims > 0 {
 		return false
 	}
 	switch t.Kind {
-	case eval.Int, eval.Int64, eval.Float32, eval.Float64:
+	case types.Int, types.Int64, types.Float32, types.Float64:
 		return true
 	}
 	return false

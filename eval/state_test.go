@@ -25,7 +25,7 @@ func TestNewArray(t *testing.T) {
 	for _, tt := range tests {
 		got := newArray(tt.kind, tt.n, tt.dims)
 		if !reflect.DeepEqual(got, tt.want) {
-			t.Errorf("newArray(%s, %d, %v) = %+v, want %+v", kindNames[tt.kind], tt.n, tt.dims, got, tt.want)
+			t.Errorf("newArray(%s, %d, %v) = %+v, want %+v", tt.kind, tt.n, tt.dims, got, tt.want)
 		}
 	}
 }

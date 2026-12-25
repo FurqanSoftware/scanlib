@@ -5,9 +5,9 @@ import (
 	"strconv"
 	"strings"
 
-	"git.furqansoftware.net/toph/scanlib/eval"
 	"git.furqansoftware.net/toph/scanlib/gen/internal/errs"
 	"git.furqansoftware.net/toph/scanlib/gen/internal/ir"
+	"git.furqansoftware.net/toph/scanlib/types"
 )
 
 // Dialect describes how a language writes expressions. The zero value writes
@@ -30,11 +30,11 @@ type Dialect struct {
 
 	// Power writes base raised to exp, both already written, where operands
 	// is the type the operation works in. It is used if PowerOp is empty.
-	Power func(base, exp string, operands eval.Type) (string, error)
+	Power func(base, exp string, operands types.Type) (string, error)
 
 	// Convert writes the conversion of x, already written, between two
 	// numeric types. If it is nil, conversions are left to the language.
-	Convert func(x string, from, to eval.Type) string
+	Convert func(x string, from, to types.Type) string
 
 	// Int writes an integer literal. It defaults to the decimal digits.
 	Int func(v int64) string
@@ -225,12 +225,12 @@ func (d *Dialect) power(x *ir.Binary) (string, int, error) {
 	return s, precPrimary, nil
 }
 
-func isInteger(t eval.Type) bool {
+func isInteger(t types.Type) bool {
 	if t.Dims > 0 {
 		return false
 	}
 	switch t.Kind {
-	case eval.Int, eval.Int64, eval.UntypedInt:
+	case types.Int, types.Int64, types.UntypedInt:
 		return true
 	}
 	return false

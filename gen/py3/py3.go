@@ -10,32 +10,32 @@ import (
 	"strings"
 
 	"git.furqansoftware.net/toph/scanlib/ast"
-	"git.furqansoftware.net/toph/scanlib/eval"
 	"git.furqansoftware.net/toph/scanlib/gen/internal/code"
 	"git.furqansoftware.net/toph/scanlib/gen/internal/errs"
 	"git.furqansoftware.net/toph/scanlib/gen/internal/ir"
+	"git.furqansoftware.net/toph/scanlib/types"
 )
 
 // convs maps each kind to the Python function that converts a token to it. A
 // string needs no conversion, and a bool is read by comparing the token to
 // "true".
-var convs = map[eval.Kind]string{
-	eval.Bool:    "bool",
-	eval.Int:     "int",
-	eval.Int64:   "int",
-	eval.Float32: "float",
-	eval.Float64: "float",
-	eval.String:  "",
+var convs = map[types.Kind]string{
+	types.Bool:    "bool",
+	types.Int:     "int",
+	types.Int64:   "int",
+	types.Float32: "float",
+	types.Float64: "float",
+	types.String:  "",
 }
 
 // zeros maps each kind to the Python literal of its zero value.
-var zeros = map[eval.Kind]string{
-	eval.Bool:    "False",
-	eval.Int:     "0",
-	eval.Int64:   "0",
-	eval.Float32: "0.0",
-	eval.Float64: "0.0",
-	eval.String:  `""`,
+var zeros = map[types.Kind]string{
+	types.Bool:    "False",
+	types.Int:     "0",
+	types.Int64:   "0",
+	types.Float32: "0.0",
+	types.Float64: "0.0",
+	types.String:  `""`,
 }
 
 // reserved holds the keywords of Python 3, and the builtin and other names
@@ -508,7 +508,7 @@ func (g *generator) read(scalars []ir.Target, loop *row, decl *ir.Decl) (bool, e
 		return true, nil
 	}
 
-	c, err := conv(ir.Target{Type: eval.Type{Kind: loop.target.Type.Kind}})
+	c, err := conv(ir.Target{Type: types.Type{Kind: loop.target.Type.Kind}})
 	if err != nil {
 		return false, err
 	}

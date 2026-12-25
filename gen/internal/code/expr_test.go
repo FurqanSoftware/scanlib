@@ -7,9 +7,9 @@ import (
 	"testing"
 
 	"git.furqansoftware.net/toph/scanlib/ast"
-	"git.furqansoftware.net/toph/scanlib/eval"
 	"git.furqansoftware.net/toph/scanlib/gen/internal/errs"
 	"git.furqansoftware.net/toph/scanlib/gen/internal/ir"
+	"git.furqansoftware.net/toph/scanlib/types"
 )
 
 const vars = "var N int\nvar M int64\nvar F float32\nvar D float64\nvar S string\nvar B bool\nvar A [3]int\nvar G [2][3]string\nvar class int\n"
@@ -33,8 +33,8 @@ func value(t *testing.T, target, expr string) ir.Expr {
 // explicitly, and Python has its own operators.
 var (
 	cLike = &Dialect{
-		Power: func(base, exp string, operands eval.Type) (string, error) {
-			if operands.Kind == eval.Float64 {
+		Power: func(base, exp string, operands types.Type) (string, error) {
+			if operands.Kind == types.Float64 {
 				return "pow(" + base + ", " + exp + ")", nil
 			}
 			return "ipow(" + base + ", " + exp + ")", nil
@@ -52,7 +52,7 @@ var (
 		},
 	}
 	goLike = &Dialect{
-		Convert: func(x string, _, to eval.Type) string { return to.String() + "(" + x + ")" },
+		Convert: func(x string, _, to types.Type) string { return to.String() + "(" + x + ")" },
 		Funcs: map[string]func([]string, *ir.Call) (string, error){
 			"len": func(args []string, _ *ir.Call) (string, error) {
 				return "len(" + args[0] + ")", nil
