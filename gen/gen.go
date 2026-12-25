@@ -14,6 +14,7 @@ import (
 	"git.furqansoftware.net/toph/scanlib/gen/go1"
 	"git.furqansoftware.net/toph/scanlib/gen/internal/errs"
 	"git.furqansoftware.net/toph/scanlib/gen/java8"
+	"git.furqansoftware.net/toph/scanlib/gen/js"
 	"git.furqansoftware.net/toph/scanlib/gen/py3"
 )
 
@@ -34,11 +35,13 @@ var ErrUnsupportedFunction = errs.ErrUnsupportedFunction
 var ErrUnknownLanguage = errors.New("unknown language")
 
 var generators = map[string]func(*ast.Source) ([]byte, error){
-	"c99":   c99.Generate,
-	"cpp14": cpp14.Generate,
-	"go1":   go1.Generate,
-	"java8": java8.Generate,
-	"py3":   py3.Generate,
+	"c99":      c99.Generate,
+	"cpp14":    cpp14.Generate,
+	"d8":       js.D8,
+	"go1":      go1.Generate,
+	"java8":    java8.Generate,
+	"nodejs10": js.Node,
+	"py3":      py3.Generate,
 }
 
 // Languages returns the keys of the languages that Generate can generate

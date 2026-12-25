@@ -49,6 +49,12 @@ var (
 			build: buildCPP14,
 		},
 		{
+			key:   "d8",
+			ext:   ".js",
+			tool:  "d8",
+			build: buildD8,
+		},
+		{
 			key:   "go1",
 			ext:   ".go",
 			tool:  "go",
@@ -59,6 +65,12 @@ var (
 			ext:   ".java",
 			tool:  "javac",
 			build: buildJava8,
+		},
+		{
+			key:   "nodejs10",
+			ext:   ".js",
+			tool:  "node",
+			build: buildNodeJS10,
 		},
 		{
 			key:   "py3",
@@ -233,6 +245,14 @@ func buildJava8(t *testing.T, src, dir string) []string {
 		t.Fatalf("javac: %v\n%s", err, out)
 	}
 	return []string{"java", "-cp", dir, "Solution"}
+}
+
+func buildD8(t *testing.T, src, dir string) []string {
+	return []string{"d8", src}
+}
+
+func buildNodeJS10(t *testing.T, src, dir string) []string {
+	return []string{"node", src}
 }
 
 func buildPy3(t *testing.T, src, dir string) []string {

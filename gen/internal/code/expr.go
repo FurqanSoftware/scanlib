@@ -16,12 +16,20 @@ type Dialect struct {
 	// And and Or are the logical operators. They default to "&&" and "||".
 	And, Or string
 
+	// Eq and Ne are the equality operators. They default to "==" and "!=".
+	Eq, Ne string
+
 	// True and False are the bool literals. They default to "true" and
 	// "false".
 	True, False string
 
 	// IntDiv is the operator that divides two integers. It defaults to "/".
 	IntDiv string
+
+	// Quotient writes the division of two integers, given the division s
+	// as written with IntDiv, for a language where that alone doesn't give
+	// an integer. It reports false to keep s.
+	Quotient func(s string, operands types.Type) (string, bool)
 
 	// PowerOp is the infix exponentiation operator, which binds tighter than
 	// unary minus and groups from the right. If it is empty, Power writes
@@ -190,6 +198,12 @@ func (d *Dialect) binary(x *ir.Binary) (string, int, error) {
 		// Languages disagree on what a < b < c means, so a comparison of
 		// a comparison is always parenthesized.
 		prec, left = precCompare, 1
+		switch x.Op {
+		case "==":
+			op = or(d.Eq, "==")
+		case "!=":
+			op = or(d.Ne, "!=")
+		}
 		if d.Compare != nil {
 			s, ok, err := d.compare(x)
 			if ok || err != nil {
@@ -222,7 +236,13 @@ func (d *Dialect) binary(x *ir.Binary) (string, int, error) {
 	if err != nil {
 		return "", 0, err
 	}
-	return l + " " + op + " " + r, prec, nil
+	s := l + " " + op + " " + r
+	if x.Op == "/" && d.Quotient != nil && isInteger(x.Operands) {
+		if q, ok := d.Quotient(s, x.Operands); ok {
+			return q, precPrimary, nil
+		}
+	}
+	return s, prec, nil
 }
 
 // compare writes x with the Compare function of the dialect. It reports false

@@ -1,6 +1,6 @@
 # Scanlib
 
-Use Scanspec to validate input files and generate input parsing code in C99, C++14, Go, Java 8, and Python 3.
+Use Scanspec to validate input files and generate input parsing code in C99, C++14, Go, Java 8, JavaScript, and Python 3.
 
 ## Scanspec
 
@@ -452,7 +452,7 @@ scanlib check scanspec
 
 Each file with an error is listed with the error, and the exit status is non-zero if there are any.
 
-Generate code that reads the input a Scanspec file describes, in `c99`, `cpp14`, `go1`, `java8` or `py3`:
+Generate code that reads the input a Scanspec file describes, in `c99`, `cpp14`, `d8`, `go1`, `java8`, `nodejs10` or `py3`:
 
 ```
 scanlib gen py3 scanspec
@@ -464,19 +464,21 @@ The generators write starter code for a solution: a program that reads the input
 
 Not every language can read every Scanspec. `scanlib gen` fails with an error that says what is unsupported, and `gen.Generate` returns an error wrapping `gen.ErrUnsupported`.
 
-| | C99 | C++14 | Go | Java 8 | Python 3 |
-| --- | --- | --- | --- | --- | --- |
-| `int`, `int64`, `float32`, `float64` | Yes | Yes | Yes | Yes | Yes |
-| `string` | No | Yes | Yes | Yes | Yes |
-| Scanning a `bool` | No | No | Yes | Yes | Yes |
-| Arrays of any number of dimensions | Yes | Yes | Yes | Yes | Yes |
-| `scanln`, `for scanln` | No | Yes | Yes | Yes | Only if every read is of a whole line |
-| `for scan` | Yes | Yes | Yes | Yes | Yes |
-| `len`, `math.min`, `math.max`, `math.abs` | No | Yes | Yes | Yes | Yes |
-| `toInt64` | No | No | No | Yes | Yes |
-| Other functions, outside checks | No | No | No | No | No |
+| | C99 | C++14 | Go | Java 8 | JavaScript | Python 3 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `int`, `int64`, `float32`, `float64` | Yes | Yes | Yes | Yes | Yes | Yes |
+| `string` | No | Yes | Yes | Yes | Yes | Yes |
+| Scanning a `bool` | No | No | Yes | Yes | Yes | Yes |
+| Arrays of any number of dimensions | Yes | Yes | Yes | Yes | Yes | Yes |
+| `scanln`, `for scanln` | No | Yes | Yes | Yes | Only if every read is of a whole line | Only if every read is of a whole line |
+| `for scan` | Yes | Yes | Yes | Yes | Yes | Yes |
+| `len`, `math.min`, `math.max`, `math.abs` | No | Yes | Yes | Yes | Yes | Yes |
+| `toInt64` | No | No | No | Yes | Without a base | Yes |
+| Other functions, outside checks | No | No | No | No | No | No |
 
 Python code reads a line at a time, as in `A, B = map(int, input().split())`, where the reads of the Scanspec fall into whole lines. Otherwise it reads the whole input as a stream of tokens.
+
+JavaScript code comes in two forms that differ only in how they get the input: `nodejs10` for Node.js, which reads it all with `fs.readFileSync`, and `d8` for the D8 shell, which reads it with `readline()`. Like Python code, it reads a line at a time where the reads of the Scanspec fall into whole lines, and a stream of tokens otherwise. An `int64` is a `BigInt`.
 
 Java code is a class called `Solution` that reads with a `java.util.Scanner`. A variable that hides one of an enclosing block, which Java doesn't allow, is renamed with a number, as in `N2`.
 
