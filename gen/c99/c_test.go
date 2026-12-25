@@ -26,7 +26,7 @@ func TestGenerateUnsupported(t *testing.T) {
 	}{
 		{"string variable", []string{`var S string`}, "unsupported type: string"},
 		{"string array", []string{`var W [3]string`}, "unsupported type: string"},
-		{"string declared in a branch", []string{`var N int`, `scan N`, `if N > 1`, `	var S string`, `end`}, "unsupported type: string"},
+		{"string declared in a branch", []string{`var N int`, `scan N`, `if N > 1`, `	var S string`, `	eol`, `end`}, "unsupported type: string"},
 		{"string comparison", []string{`var B bool`, `B = "a" == "b"`}, "unsupported type: string"},
 		{"scan bool", []string{`var B bool`, `scan B`}, "unsupported type: bool"},
 		{"scan bool element", []string{`var K [2]bool`, `scan K[0]`}, "unsupported type: bool"},

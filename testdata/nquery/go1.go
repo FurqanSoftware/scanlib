@@ -19,7 +19,6 @@ func main() {
 			fmt.Fscan(in, &w)
 		} else if q == 2 {
 			fmt.Fscan(in, &l, &h)
-		} else {
 		}
 	}
 }

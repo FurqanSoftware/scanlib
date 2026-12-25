@@ -10,7 +10,9 @@ import (
 )
 
 // Lower type-checks a Scanspec AST and returns the program that reads its
-// input. Check and eof statements have no part in reading and are left out.
+// input. Check and eof statements have no part in reading and are left out,
+// and so are the blocks, if statements and counting loops that do nothing
+// without them.
 // It returns the error of the Scanspec if it doesn't type-check.
 func Lower(source *ast.Source) (*Program, error) {
 	info, err := check.Analyze(source)
@@ -41,12 +43,28 @@ func (l *lowerer) block(n *ast.Block) []Stmt {
 			t := l.target(&x.AssignStmt.Ref)
 			stmts = append(stmts, &Assign{Target: t, Value: convert(l.expr(&x.AssignStmt.Value), t.Type)})
 		case x.IfStmt != nil:
-			stmts = append(stmts, l.ifStmt(x.IfStmt))
+			if s := l.ifStmt(x.IfStmt); s != nil {
+				stmts = append(stmts, s)
+			}
 		case x.ForStmt != nil:
-			stmts = append(stmts, l.forStmt(x.ForStmt))
+			if s := l.forStmt(x.ForStmt); s != nil {
+				stmts = append(stmts, s)
+			}
 		}
 	}
 	return stmts
+}
+
+// body lowers the block of an if statement or a loop. It returns nil if the
+// block does nothing but declare variables.
+func (l *lowerer) body(n *ast.Block) []Stmt {
+	stmts := l.block(n)
+	for _, s := range stmts {
+		if _, ok := s.(*Decl); !ok {
+			return stmts
+		}
+	}
+	return nil
 }
 
 func (l *lowerer) decl(n *ast.VarDecl) *Decl {
@@ -76,25 +94,38 @@ func (l *lowerer) target(n *ast.Reference) Target {
 	}
 }
 
-func (l *lowerer) ifStmt(n *ast.IfStmt) *If {
+// ifStmt lowers an if statement, without the branches at its end that do
+// nothing. It returns nil if no branch is left.
+func (l *lowerer) ifStmt(n *ast.IfStmt) Stmt {
 	s := &If{Branches: make([]Branch, len(n.Branches))}
 	for i := range n.Branches {
 		b := &n.Branches[i]
 		if b.Condition != nil {
 			s.Branches[i].Cond = l.expr(b.Condition)
 		}
-		s.Branches[i].Body = l.block(&b.Block)
+		s.Branches[i].Body = l.body(&b.Block)
+	}
+	for len(s.Branches) > 0 && len(s.Branches[len(s.Branches)-1].Body) == 0 {
+		s.Branches = s.Branches[:len(s.Branches)-1]
+	}
+	if len(s.Branches) == 0 {
+		return nil
 	}
 	return s
 }
 
+// forStmt lowers a loop. It returns nil for a counting loop that does
+// nothing; a loop that scans reads input even if its body does nothing.
 func (l *lowerer) forStmt(n *ast.ForStmt) Stmt {
-	body := l.block(&n.Block)
+	body := l.body(&n.Block)
 	switch {
 	case n.Scan != nil:
 		return &ForScan{Targets: l.targets(n.Scan.RefList), Body: body}
 	case n.Scanln != nil:
 		return &ForScanln{Targets: l.targets(n.Scanln.RefList), Body: body}
+	}
+	if len(body) == 0 {
+		return nil
 	}
 	index := l.info.Types[n.Range]
 	return &ForRange{

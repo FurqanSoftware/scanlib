@@ -14,7 +14,6 @@ int main() {
 			cin >> w;
 		} else if (q == 2) {
 			cin >> l >> h;
-		} else {
 		}
 	}
 

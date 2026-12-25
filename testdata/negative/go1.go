@@ -11,7 +11,4 @@ func main() {
 
 	var A, B int
 	fmt.Fscan(in, &A, &B)
-	if A == -B {
-	} else {
-	}
 }

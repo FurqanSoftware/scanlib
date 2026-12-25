@@ -321,18 +321,58 @@ func TestLowerStatements(t *testing.T) {
 	}
 }
 
-func TestLowerEmptyBodies(t *testing.T) {
-	// A block that only checks lowers to an empty body, not a missing
-	// statement.
-	p := lower(t, lines(`var N int`, `scan N`, `if N > 0`, `	check N < 5`, `end`, `for i := 0 ... N`, `	check i < 5`, `end`))
-	if len(p.Body) != 4 {
-		t.Fatalf("len(Body) = %d, want 4", len(p.Body))
+func TestLowerPrune(t *testing.T) {
+	const head = "var N int\nvar S string\nscan N\n"
+	tests := []struct {
+		name string
+		spec string
+		want string
+	}{
+		{
+			"if with only checks",
+			lines(`if N > 0`, `	check N < 5`, `end`),
+			``,
+		},
+		{
+			"if with only a declaration",
+			lines(`if N > 0`, `	var M int`, `	check M == 0`, `end`),
+			``,
+		},
+		{
+			"branches at the end",
+			lines(`if N > 0`, `	scan S`, `else if N < 0`, `	check N < 5`, `else`, `	check N < 5`, `end`),
+			lines(`if (N > 0)<int>`, `	scan S:string`, `end`),
+		},
+		{
+			"branch before one that reads",
+			lines(`if N > 0`, `	check N < 5`, `else`, `	scan S`, `end`),
+			lines(`if (N > 0)<int>`, `else`, `	scan S:string`, `end`),
+		},
+		{
+			"counting loop",
+			lines(`for i := 0 ... N`, `	check i < 5`, `end`),
+			``,
+		},
+		{
+			"nested",
+			lines(`for i := 0 ... N`, `	if i > 0`, `		check i < 5`, `	end`, `end`),
+			``,
+		},
+		{
+			"scanning loops",
+			lines(`for scan S`, `	check len(S) < 5`, `end`, `for scanln S`, `	check len(S) < 5`, `end`),
+			lines(`for scan S:string`, `end`, `for scanln S:string`, `end`),
+		},
 	}
-	if br := p.Body[2].(*If).Branches; len(br) != 1 || len(br[0].Body) != 0 {
-		t.Errorf("if branches = %+v, want one with an empty body", br)
-	}
-	if body := p.Body[3].(*ForRange).Body; len(body) != 0 {
-		t.Errorf("loop body = %+v, want empty", body)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p := lower(t, head+tt.spec)
+			var b strings.Builder
+			dumpStmts(&b, "", p.Body[3:])
+			if got := b.String(); got != tt.want {
+				t.Errorf("got:\n%s\nwant:\n%s", got, tt.want)
+			}
+		})
 	}
 }
 

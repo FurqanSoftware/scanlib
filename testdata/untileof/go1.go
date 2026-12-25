@@ -18,7 +18,5 @@ func main() {
 		if cmd == "PUSH" || cmd == "REPEAT" {
 			fmt.Fscan(in, &param)
 		}
-		if cmd == "REPEAT" {
-		}
 	}
 }

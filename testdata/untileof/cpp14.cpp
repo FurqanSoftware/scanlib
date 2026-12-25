@@ -10,8 +10,6 @@ int main() {
 		if (cmd == "PUSH" || cmd == "REPEAT") {
 			cin >> param;
 		}
-		if (cmd == "REPEAT") {
-		}
 	}
 
 	return 0;

@@ -11,5 +11,3 @@ while True:
 	param = 0
 	if cmd == "PUSH" or cmd == "REPEAT":
 		param = int(next(tokens))
-	if cmd == "REPEAT":
-		pass

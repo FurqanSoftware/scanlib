@@ -13,5 +13,3 @@ for i in range(N):
 	elif q == 2:
 		l = int(next(tokens))
 		h = int(next(tokens))
-	else:
-		pass
