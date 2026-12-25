@@ -4,6 +4,7 @@ import (
 	"strconv"
 
 	"git.furqansoftware.net/toph/scanlib/ast"
+	"git.furqansoftware.net/toph/scanlib/internal/analysis"
 	"github.com/alecthomas/participle/v2/lexer"
 )
 
@@ -23,9 +24,10 @@ var builtins = map[string]builtin{
 	),
 }
 
-// call compiles a call to the function called name with the arguments exprs.
+// call compiles a call to the function called name, or to the function name
+// is a deprecated name of, with the arguments exprs.
 func (c *compiler) call(pos lexer.Position, name string, exprs []ast.Expr) (operand, error) {
-	b, ok := builtins[name]
+	b, ok := builtins[analysis.Canonical(name)]
 	if !ok {
 		return operand{}, ErrUndefinedFunction{Pos: pos, Name: name}
 	}

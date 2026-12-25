@@ -186,6 +186,11 @@ func TestLowerExpr(t *testing.T) {
 		{"M", `math.max(N, M)`, `math.max(N, M)`},
 		{"M", `toInt64(S, 16)`, `toInt64(S, 16)`},
 
+		// A deprecated function name becomes the name it stands for.
+		{"N", `sum(A)`, `math.sum(A)`},
+		{"N", `pow(N, 2)`, `math.pow(N, 2)`},
+		{"B", `re(S, "a")`, `regexp.match(S, "a")`},
+
 		// An assignment converts its value to the type of the target.
 		{"M", `N`, `int64(N)`},
 		{"N", `M`, `int(M)`},

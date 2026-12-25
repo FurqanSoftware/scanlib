@@ -5,6 +5,7 @@ import (
 
 	"git.furqansoftware.net/toph/scanlib/ast"
 	"git.furqansoftware.net/toph/scanlib/check"
+	"git.furqansoftware.net/toph/scanlib/internal/analysis"
 	"git.furqansoftware.net/toph/scanlib/types"
 )
 
@@ -219,7 +220,7 @@ func (l *lowerer) primary(n *ast.Primary) Expr {
 		return &Call{Func: c.Module + "." + c.Ident, Args: l.exprs(c.Args), Typ: l.info.Types[n]}
 
 	case n.CallExpr != nil:
-		return &Call{Func: n.CallExpr.Ident, Args: l.exprs(n.CallExpr.Args), Typ: l.info.Types[n]}
+		return &Call{Func: analysis.Canonical(n.CallExpr.Ident), Args: l.exprs(n.CallExpr.Args), Typ: l.info.Types[n]}
 
 	case n.Variable != nil:
 		v := n.Variable

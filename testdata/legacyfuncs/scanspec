@@ -1,0 +1,15 @@
+var n int
+scan n
+check n >= 1, n < pow(10, 2)
+eol
+var A [n]int
+for i := 0 ... n
+	scan A[i]
+end
+check sum(A) <= 50
+eol
+var S string
+scan S
+check re(S, "^[a-z]+$")
+eol
+eof

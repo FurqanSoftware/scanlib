@@ -1,5 +1,5 @@
 var S string
 scan S
-check re(S, "a")
+check nope(S, "a")
 eol
 eof
